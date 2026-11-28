@@ -46,6 +46,32 @@ def length_text(seconds: float) -> str:
     return f"{m} min {r} s" if m and r else f"{m} min" if m else f"{r} s"
 
 
+def length_words(seconds: float) -> str:
+    """Return a length in words for a sentence, "36 seconds", "1 minute" or "2 minutes 15 seconds". Tested by test_noaa.py::test_draft_follows_noaa_checklist."""
+    m, r = divmod(round(seconds), 60)
+    unit = lambda n, word: f"{n} {word}{'' if n == 1 else 's'}"
+    return " ".join([*([unit(m, "minute")] if m else []), *([unit(r, "second")] if r or not m else [])])
+
+
+def what_it_is(d: dict) -> str:
+    """Return what the first sentence says the dataset is: a movie's recommended length in words, or a still image. Tested by test_noaa.py::test_draft_follows_noaa_checklist."""
+    if d.get("kind") != "movie":
+        return "a still image"
+    main = next((x for x in d.get("lengths") or [] if x.get("default")), None)
+    return length_words(main["seconds"] if main else d.get("duration_s", 0))
+
+
+def pace_sentence(d: dict) -> str:
+    """Return how long each step of a movie shows at its recommended length, "Each sport shows for 4 seconds.", rounded as the gallery's pace is (site/js/lengths.js), or "" for a still or a movie without a pace. Tested by test_noaa.py::test_description_gives_the_pace."""
+    main = next((x for x in d.get("lengths") or [] if x.get("default")), None)
+    per, seconds = d.get("per"), (main["seconds"] if main else d.get("duration_s", 0))
+    if d.get("kind") != "movie" or not per or not per.get("count") or not seconds:
+        return ""
+    p = seconds / per["count"]
+    p = round(p) if p >= 10 else float(f"{p:.{1 if p < 1 else 2}g}")
+    return f"Each {per['unit']} shows for {p:g} second{'' if p == 1 else 's'}."
+
+
 def description_of(d: dict) -> str:
     """Return a dataset's own description from its manifest entry, without the credits the playlist appends to it. Tested by test_noaa.py::test_draft_follows_noaa_checklist."""
     return re.sub(r"\s*Credits:.*$", "", d.get("playlist", {}).get("description", ""), flags=re.S).strip()
@@ -69,8 +95,8 @@ def terms(credits: list[str]) -> list[str]:
     return out or ["[[Terms of use for this dataset's data]]"]
 
 
-def files_of(d: dict, site: str = "") -> list[str]:
-    """Return the recommended length's zips, each line naming its version (text painted on, its H.264 copy, or text as SOS labels) before its link, under a heading naming that length when there are others, then one line naming the other lengths and the gallery that has them. Tested by test_noaa.py::test_files_offer_the_recommended_length and test_draft_follows_noaa_checklist."""
+def files_of(d: dict) -> list[str]:
+    """Return the recommended length's zips, whose length the first sentence gives, each line naming its version (text painted on, its H.264 copy, or text as SOS labels) before its link, then one line naming the other lengths. Tested by test_noaa.py::test_files_offer_the_recommended_length and test_draft_follows_noaa_checklist."""
     lengths = d.get("lengths") or []
     main = next((x for x in lengths if x.get("default")), lengths[0] if lengths else {})
     labels = main.get("labels") or d.get("labels")
@@ -87,8 +113,7 @@ def files_of(d: dict, site: str = "") -> list[str]:
     if not others:
         return lines
     listed = others[0] if len(others) == 1 else f"{', '.join(others[:-1])} and {others[-1]}"
-    return [f"{length_text(main['seconds'])} (recommended):", *lines,
-            f"Also available at {listed}, from the gallery: {site.rstrip('/')}"]
+    return [*lines, f"Also available at {listed}."]
 
 
 def draft(d: dict, site_url: str, sender: dict) -> dict:
@@ -98,10 +123,10 @@ def draft(d: dict, site_url: str, sender: dict) -> dict:
     body = "\n".join([
         "Hello SOS team,",
         "",
-        f"I'd like to offer \"{d['name']}\" for the SOS Data Catalog, and would welcome your review first.",
+        f"I'd like to offer \"{d['name']}\" ({what_it_is(d)}) for the SOS Data Catalog, and would welcome your review first.",
         "",
         "Description",
-        description_of(d),
+        " ".join(x for x in (description_of(d), pace_sentence(d)) if x),
         "",
         "Credits",
         f"Dataset Source: {sources}",
@@ -115,7 +140,7 @@ def draft(d: dict, site_url: str, sender: dict) -> dict:
         *(f"- {x}" for x in terms(d.get("credits", []))),
         "",
         f"Files ({format_of(d)}; each zip holds the dataset and its playlist.sos)",
-        *files_of(d, site),
+        *files_of(d),
         "",
         f"Preview it on a sphere in a browser: {site}/simulator.html?d={d['slug']}",
         "",

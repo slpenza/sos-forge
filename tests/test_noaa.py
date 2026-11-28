@@ -47,30 +47,44 @@ def test_draft_follows_noaa_checklist():
            "- Maddison Project Database 2023; Our World in Data (CC BY 4.0)\n" in body
     zips = [line for line in body.split("playlist.sos)\n")[1].split("\n\n")[0].splitlines() if line.startswith("- ")]
     assert len(zips) == len(set(zips)) == 3 and zips[0] == f"- Text painted on: {REL}/gr_4k.zip", "the recommended length's zips, once"
-    assert "Also available at 20 s and 1 min 41 s, from the gallery: https://sos.example.org\n" in body
+    assert "Also available at 20 s and 1 min 41 s.\n" in body and "(recommended)" not in body
+    assert "I'd like to offer \"Getting Richer\" (40 seconds) for the SOS Data Catalog" in body, "the length, in the first sentence"
+    assert [noaa.length_words(x) for x in (36, 60, 101, 120, 135, 1)] == \
+        ["36 seconds", "1 minute", "1 minute 41 seconds", "2 minutes", "2 minutes 15 seconds", "1 second"]
     assert "https://sos.example.org/simulator.html?d=gr" in body
     assert noaa.unfilled(body) == [], "nothing to fill when every source's terms are known"
     assert noaa.unfilled(body + "\n[[a line to fill]]") == ["[[a line to fill]]"]
     still = noaa.draft(STILL, "https://sos.example.org", SENDER)["body"]
     assert "\nFiles (a 4096 × 2048 image; each zip holds the dataset and its playlist.sos)\n" in still and "movie" not in still.lower()
+    assert "\"Aurora Forecast\" (a still image) for the SOS Data Catalog" in still
     assert "Dataset Source: NOAA Space Weather Prediction Center" in still
     assert [noaa.length_text(s) for s in (40.4, 60, 101, 0)] == ["40 s", "1 min", "1 min 41 s", "0 s"]
 
 
 
 def test_files_offer_the_recommended_length():
-    """Checks the draft's files are the recommended length's, under a heading naming it, each line naming its version before its link, with the dataset's own downloads once, then one line naming the other lengths shortest first and the gallery; a still or single-length dataset is its lines alone, and one without labels names its files as the movie. Covers files_of; how NOAA reads the list is not tested."""
-    assert noaa.files_of(MOVIE, "https://sos.example.org/") == [
-        "40 s (recommended):",
+    """Checks the draft's files are the recommended length's, whose length the first sentence gives, each line naming its version before its link, with the dataset's own downloads once, then one line naming the other lengths shortest first; a still or single-length dataset is its lines alone, and one without labels names its files as the movie. Covers files_of; how NOAA reads the list is not tested."""
+    assert noaa.files_of(MOVIE) == [
         f"- Text painted on: {REL}/gr_4k.zip", f"- Text painted on, H.264: {REL}/gr_4k_h264.zip",
         f"- Text as SOS labels: {REL}/gr_labels_4k.zip",
-        "Also available at 20 s and 1 min 41 s, from the gallery: https://sos.example.org",
+        "Also available at 20 s and 1 min 41 s.",
     ]
-    assert noaa.files_of(STILL, "https://sos.example.org") == [f"- Image: {REL}/aurora_4k.zip"]
+    assert noaa.files_of(STILL) == [f"- Image: {REL}/aurora_4k.zip"]
     plain = {**MOVIE, "lengths": [{"seconds": 40, "default": True, "downloads": MOVIE["downloads"]}]}
     assert noaa.files_of(plain) == [f"- Movie: {REL}/gr_4k.zip", f"- Movie, H.264: {REL}/gr_4k_h264.zip"]
     three = {**MOVIE, "lengths": [*MOVIE["lengths"], {"seconds": 10, "default": False, "downloads": []}]}
-    assert noaa.files_of(three, "https://s.example")[-1] == "Also available at 10 s, 20 s and 1 min 41 s, from the gallery: https://s.example"
+    assert noaa.files_of(three)[-1] == "Also available at 10 s, 20 s and 1 min 41 s."
+
+
+def test_description_gives_the_pace():
+    """Checks the Description ends with how long each step shows at the recommended length, rounded as the gallery's pace is, in seconds or one second, and says nothing of a pace for a still or a movie without one. Covers pace_sentence and its place in draft; the gallery's own rounding is tested by lengths.test.mjs."""
+    sport = {**MOVIE, "per": {"unit": "sport", "count": 10}}
+    body = noaa.draft(sport, "https://sos.example.org", SENDER)["body"]
+    assert "\nDescription\nAverage income per person. Each sport shows for 4 seconds.\n" in body
+    assert noaa.pace_sentence({**MOVIE, "per": {"unit": "year", "count": 202}}) == "Each year shows for 0.2 seconds."
+    assert noaa.pace_sentence({**MOVIE, "per": {"unit": "day", "count": 40}}) == "Each day shows for 1 second."
+    assert noaa.pace_sentence({**MOVIE, "per": {"unit": "step", "count": 3}}) == "Each step shows for 13 seconds."
+    assert noaa.pace_sentence(MOVIE) == "" and noaa.pace_sentence({**STILL, "per": {"unit": "day", "count": 2}}) == ""
 
 
 def test_draft_states_each_sources_terms():
