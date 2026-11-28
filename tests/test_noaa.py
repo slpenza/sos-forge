@@ -42,7 +42,9 @@ def test_draft_follows_noaa_checklist():
     assert "- Also rendered at 20 s, 1 min 41 s, each frame drawn fresh" in body
     assert "SOS labels (labels.txt)" in body
     assert "Dataset Source: Maddison Project Database 2023 (https://example.com/maddison)" in body
-    assert "Dataset Developer: Pat Maker" in body and "Contact: sos@example.org" in body
+    assert "Visualization Developer: Pat Maker (https://sos.example.org)" in body
+    assert "Dataset Developer" not in body and "Contact:" not in body and "sos-forge" not in body.split("Licences")[0], \
+        "credits name the person, once, and the email says nothing of the tool before its licences"
     assert "carry them:\n- NASA Blue Marble, via NASA Global Imagery Browse Services (GIBS), part of NASA's ESDIS\n" \
            "- Maddison Project Database 2023; Our World in Data (CC BY 4.0)\n" in body
     zips = [line for line in body.splitlines() if line.startswith("- gr_")]
@@ -58,12 +60,11 @@ def test_draft_follows_noaa_checklist():
 
 
 def test_draft_states_each_sources_terms():
-    """Checks the draft's Licences section gives each source's terms once, even when two credits share a source, then links the terms page, and that a credit no known source matches, or a dataset without credits, leaves a [[...]] line that holds the send. Covers terms and its place in draft; whether the terms are still current is not tested (docs/data-sources.md records when they were checked)."""
+    """Checks the draft's Licences section gives each source's terms once, even when two credits share a source, and nothing else, and that a credit no known source matches, or a dataset without credits, leaves a [[...]] line that holds the send. Covers terms and its place in draft; whether the terms are still current is not tested (docs/data-sources.md records when they were checked)."""
     body = noaa.draft(MOVIE, "https://sos.example.org", SENDER)["body"]
     assert body.split("\nLicences\n")[1].split("\n\n")[0].splitlines() == [
         "- NASA background imagery, via GIBS: not copyrighted; NASA asks to be credited.",
         "- Our World in Data: CC BY 4.0; the data it republishes keeps its original source's terms, and both are cited.",
-        f"Every source sos-forge uses, with its terms: {noaa.TERMS_DOC}",
     ]
     gibs = ", via NASA Global Imagery Browse Services (GIBS), part of NASA's ESDIS"
     assert len(noaa.terms([f"NASA Blue Marble{gibs}", f"NASA Black Marble{gibs}"])) == 1

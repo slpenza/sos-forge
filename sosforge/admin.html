@@ -48,6 +48,7 @@
 <header>
   <h1>NOAA submissions</h1>
   <span class="muted" id="who"></span>
+  <span class="muted" id="checked" aria-live="polite"></span>
   <button id="refresh" type="button">Refresh</button>
 </header>
 <main>
@@ -116,7 +117,7 @@ function editor(d, box, draft) {
     } catch (e) { err.textContent = e.message; }
     test.disabled = false;
   });
-  cancel.addEventListener('click', () => box.replaceChildren());
+  cancel.addEventListener('click', () => { box.replaceChildren(); redraw(d.slug); });
   const lab = (text, f) => { const l = el('label', '', text); l.htmlFor = f.id; return l; };
   const actions = el('div', 'actions'); actions.append(send, test, cancel);
   box.append(el('div', 'meta', `To ${draft.to}, with a copy to ${state.sender}`), lab('Subject', subject), subject,
@@ -131,12 +132,14 @@ function catalogForm(d, box) {
   save.addEventListener('click', async () => {
     try {
       await api('/api/catalog', { slug: d.slug, url: url.value });
-      box.replaceChildren(el('p', 'note', 'Recorded in site/site.toml. Commit it with the next version and the card links it.'));
+      box.replaceChildren(el('p', 'note', 'Recorded in site.toml. Commit it with the next version and the card links it.'));
       await load();
     } catch (e) { err.textContent = e.message; }
   });
+  const cancel = el('button', '', 'Cancel'); cancel.type = 'button';
+  cancel.addEventListener('click', () => { box.replaceChildren(); redraw(d.slug); });
   const l = el('label', '', "Its page in NOAA's catalog"); l.htmlFor = url.id;
-  const actions = el('div', 'actions'); actions.append(save);
+  const actions = el('div', 'actions'); actions.append(save, cancel);
   box.append(l, url, actions, err);
 }
 
@@ -149,7 +152,7 @@ function section(d) {
   const list = el('ul', 'thread'); list.append(...d.thread.map(mail));
   if (d.thread.length) s.append(list);
   const box = el('div');
-  const write = el('button', 'primary', d.thread.length ? 'Write to NOAA' : 'Submit to NOAA'); write.type = 'button';
+  const write = el('button', 'primary', d.thread.length ? 'Draft a reply' : 'Draft a submission'); write.type = 'button';
   write.addEventListener('click', async () => {
     try { editor(d, box, await api('/api/draft', { slug: d.slug })); } catch (e) { box.replaceChildren(el('p', 'error', e.message)); }
   });
@@ -204,19 +207,42 @@ function renderSwitch(s) {
   box.replaceChildren(...rows, actions);
 }
 
-async function load() {
-  try {
-    state = await api('/api/state');
-  } catch (e) {
-    document.getElementById('grid').replaceChildren(el('p', 'error', e.message));
-    return;
-  }
+// A dataset with an open draft or catalog link is never redrawn, so nothing typed is lost (design/v0/v0.9.8.md).
+const busy = (node) => !!node?.querySelector('textarea, input');
+const clock = () => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+let checking = false, lastCheck = 0;
+
+// Draw one dataset again from the latest state, unless its draft or catalog link is open.
+function redraw(slug) {
+  const old = document.getElementById(`ds-${slug}`);
+  const d = state?.datasets.find((x) => x.slug === slug);
+  if (old && d && !busy(old)) old.replaceWith(section(d));
+}
+
+// Draw the page from state: each dataset in place, leaving an open form where it is (moving it would lose its focus)
+// with a note when its thread has grown, and the suggestion switch unless it's asking to be confirmed.
+function render(prev) {
   document.getElementById('who').textContent = `Sending as ${state.sender} to ${state.noaa}`;
   const banner = document.getElementById('banner');
   banner.hidden = state.ready;
   banner.textContent = `Mail to ${state.sender} isn't being stored yet, so a reply from NOAA would be lost. Sending is off until it is.`;
-  renderSwitch(state.suggest);
-  document.getElementById('grid').replaceChildren(...state.datasets.map(section));
+  if (![...document.querySelectorAll('#switch-body button')].some((b) => b.textContent === 'Confirm')) renderSwitch(state.suggest);
+  const grid = document.getElementById('grid');
+  const shown = [...grid.querySelectorAll(':scope > section')].map((x) => x.id).join();
+  if (shown !== state.datasets.map((d) => `ds-${d.slug}`).join() && !busy(grid)) {
+    grid.replaceChildren(...state.datasets.map(section));
+  } else {
+    for (const d of state.datasets) {
+      const old = document.getElementById(`ds-${d.slug}`);
+      if (!old) { grid.append(section(d)); continue; }
+      if (!busy(old)) { old.replaceWith(section(d)); continue; }
+      const had = prev?.datasets.find((x) => x.slug === d.slug)?.thread.length ?? d.thread.length;
+      if (d.thread.length > had && !old.querySelector('.newmail')) {
+        old.insertBefore(el('p', 'note newmail', 'New mail for this dataset. It shows once the open draft or link is sent or cancelled.'),
+          old.querySelector('.actions'));
+      }
+    }
+  }
   document.getElementById('suggestions').hidden = !(state.suggestions || []).length;
   document.getElementById('suggestions-list').replaceChildren(...(state.suggestions || []).map(mail));
   const un = document.getElementById('unfiled');
@@ -224,8 +250,41 @@ async function load() {
   document.getElementById('unfiled-list').replaceChildren(...state.unfiled.map(mail));
 }
 
+// Ask the server for everything again and draw it, saying so: "Checking…" on the button meanwhile, then when it
+// last checked, or why it couldn't. A check already under way isn't started twice.
+async function load() {
+  if (checking) return;
+  checking = true;
+  const button = document.getElementById('refresh'), checked = document.getElementById('checked');
+  button.disabled = true;
+  button.textContent = 'Checking…';
+  try {
+    const prev = state;
+    try {
+      state = await api('/api/state');
+    } catch (e) {
+      if (!prev) document.getElementById('grid').replaceChildren(el('p', 'error', e.message));
+      checked.textContent = `Couldn't check at ${clock()}: ${e.message}`;
+      return;
+    }
+    render(prev);
+    lastCheck = Date.now();
+    checked.textContent = `Checked ${clock()}`;
+  } finally {
+    checking = false;
+    button.disabled = false;
+    button.textContent = 'Refresh';
+  }
+}
+
 document.getElementById('refresh').addEventListener('click', load);
 load();
+// It also checks by itself every minute while it's on screen, and on coming back to it after a minute away, so a
+// reply from NOAA appears without a click.
+setInterval(() => { if (document.visibilityState === 'visible') load(); }, 60000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && Date.now() - lastCheck > 60000) load();
+});
 
 // sos admin restarts itself when its code or .env.local changes (design/v0/v0.9.4.md), keeping this page's token. Every
 // 3 s the page asks which build is running and reloads to follow it, but never over an open draft or catalog link.

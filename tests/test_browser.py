@@ -669,7 +669,7 @@ def test_admin_sends_a_test(browser, tmp_path):
     try:
         url = f"http://127.0.0.1:{srv.server_address[1]}"
         page, problems = open_page(browser, url, "/")
-        page.click("#ds-gr button:has-text('Submit to NOAA')")
+        page.click("#ds-gr button:has-text('Draft a submission')")
         page.wait_for_selector("#body-gr")
         body = noaa.FILL.sub("The 1820s start nearly level.", admin.draft("gr")["body"])
         page.fill("#body-gr", body)
@@ -681,7 +681,7 @@ def test_admin_sends_a_test(browser, tmp_path):
         assert "nearly level" in fake.sent[0][0].decode()
         admin.cfg.test_to = ""
         page.click("#refresh")
-        page.click("#ds-gr button:has-text('Submit to NOAA')")
+        page.click("#ds-gr button:has-text('Draft a submission')")
         page.wait_for_selector("#ds-gr button:has-text('Send a test to me')")
         assert page.is_disabled("#ds-gr button:has-text('Send a test to me')")
         assert problems == []
@@ -705,14 +705,14 @@ def test_admin_offers_catalog_link_once_sent(browser, tmp_path):
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
         page, problems = open_page(browser, f"http://127.0.0.1:{srv.server_address[1]}", "/")
-        page.wait_for_selector("#ds-gr button:has-text('Submit to NOAA')")
+        page.wait_for_selector("#ds-gr button:has-text('Draft a submission')")
         assert page.locator("#ds-gr button:has-text('catalog link')").count() == 0
-        assert page.locator("#ds-aurora button").all_inner_texts() == ["Submit to NOAA", "Change catalog link"]
+        assert page.locator("#ds-aurora button").all_inner_texts() == ["Draft a submission", "Change catalog link"]
         fake.mail["mail/sos/1"] = raw("Pat Maker <sos@example.org>", "Dataset for the SOS Data Catalog: Getting Richer",
                                       datetime(2026, 11, 27, tzinfo=timezone.utc), "<a@example.org>", dataset="gr")
         page.click("#refresh")
         page.wait_for_selector("#ds-gr button:has-text('Record catalog link')")
-        assert page.locator("#ds-gr button").all_inner_texts() == ["Write to NOAA", "Record catalog link"]
+        assert page.locator("#ds-gr button").all_inner_texts() == ["Draft a reply", "Record catalog link"]
         assert problems == []
         page.close()
     finally:
@@ -731,13 +731,13 @@ def test_admin_follows_a_restart_but_not_over_a_draft(browser, tmp_path):
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
         page, problems = open_page(browser, f"http://127.0.0.1:{srv.server_address[1]}", "/")
-        page.wait_for_selector("#ds-gr button:has-text('Submit to NOAA')")
+        page.wait_for_selector("#ds-gr button:has-text('Draft a submission')")
         page.evaluate("window.notReloaded = true")
         srv.build = "b2"
         page.wait_for_function("() => window.notReloaded === undefined && BUILD === 'b2'", timeout=10000)
-        page.wait_for_selector("#ds-gr button:has-text('Submit to NOAA')")
+        page.wait_for_selector("#ds-gr button:has-text('Draft a submission')")
         assert page.evaluate("TOKEN") == srv.token and page.is_hidden("#updated")
-        page.click("#ds-gr button:has-text('Submit to NOAA')")
+        page.click("#ds-gr button:has-text('Draft a submission')")
         page.wait_for_selector("#body-gr")
         page.fill("#body-gr", "a draft in progress")
         page.evaluate("window.notReloaded = true")
@@ -747,6 +747,58 @@ def test_admin_follows_a_restart_but_not_over_a_draft(browser, tmp_path):
         assert page.evaluate("window.notReloaded") is True and page.input_value("#body-gr") == "a draft in progress"
         page.click("#ds-gr button:has-text('Cancel')")
         page.wait_for_function("() => window.notReloaded === undefined && BUILD === 'b3'", timeout=10000)
+        assert problems == []
+        page.close()
+    finally:
+        srv.shutdown()
+
+
+def test_admin_checks_for_mail_and_spares_an_open_draft(browser, tmp_path):
+    """Checks sos admin's page says when it last checked, and that Refresh and its own check each minute bring new mail into every dataset except one whose draft is open, which keeps its text and notes the new mail until the draft is cancelled; and that the catalog link form can be cancelled. Covers admin.html's load, render and redraw over the real server with fake ports, with Chrome's clock run forward for the minute's check; the visibility rule is exercised by hand."""
+    from datetime import datetime, timezone
+
+    from sosforge.admin import Admin, Config, serve as serve_admin
+    from test_admin import Fake
+    from test_noaa import SITE, raw
+    (tmp_path / "site.toml").write_text(SITE)
+    fake = Fake()
+    admin = Admin(Config(address="sos@example.org", name="Pat Maker", bucket="b", prefix="mail/sos/",
+                         domain="sos.example.org", site_toml=tmp_path / "site.toml"), fake.ports())
+    srv = serve_admin(admin, 0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+    def stored(n, slug):
+        """A stored copy of a submission for slug, as the receipt rule keeps it. Helper; not itself tested."""
+        return raw("Pat Maker <sos@example.org>", f"Dataset for the SOS Data Catalog: {slug}",
+                   datetime(2026, 11, 27, 12, n, tzinfo=timezone.utc), f"<m{n}@example.org>", dataset=slug)
+
+    try:
+        url = f"http://127.0.0.1:{srv.server_address[1]}"
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        page.clock.install()
+        problems = watch(page, url)
+        page.goto(url + "/", wait_until="networkidle")
+        page.wait_for_selector("#checked:has-text('Checked ')")
+        assert page.inner_text("#refresh") == "Refresh"
+        page.click("#ds-gr button:has-text('Draft a submission')")
+        page.wait_for_selector("#body-gr")
+        page.fill("#body-gr", "a draft in progress")
+        fake.mail["mail/sos/1"], fake.mail["mail/sos/2"] = stored(1, "gr"), stored(2, "aurora")
+        page.click("#refresh")
+        page.wait_for_selector("#ds-aurora ul.thread li")
+        assert page.input_value("#body-gr") == "a draft in progress", "the open draft is left as it was"
+        assert page.is_visible("#ds-gr .newmail") and page.locator("#ds-gr ul.thread li").count() == 0
+        page.click("#ds-gr button:has-text('Cancel')")
+        page.wait_for_selector("#ds-gr ul.thread li")
+        assert page.locator("#ds-gr .newmail").count() == 0
+        assert page.locator("#ds-gr button").all_inner_texts() == ["Draft a reply", "Record catalog link"]
+        fake.mail["mail/sos/3"] = stored(3, "aurora")
+        page.clock.fast_forward(61000)   # the page's own check, a minute on
+        page.wait_for_function("() => document.querySelectorAll('#ds-aurora ul.thread li').length === 2")
+        page.click("#ds-aurora button:has-text('Change catalog link')")
+        page.wait_for_selector("#catalog-aurora")
+        page.click("#ds-aurora button:has-text('Cancel')")
+        page.wait_for_selector("#catalog-aurora", state="detached")
         assert problems == []
         page.close()
     finally:

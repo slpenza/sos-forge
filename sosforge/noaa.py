@@ -37,7 +37,6 @@ TERMS = (
      "a US Government work, in the public domain; credit NOAA SWPC"),
     ("FIRMS", "NASA FIRMS active fires", "NASA data, free and open; acknowledge FIRMS and NASA's ESDIS, with a link"),
 )
-TERMS_DOC = "https://github.com/slpenza/sos-forge/blob/main/docs/data-sources.md"
 
 
 def length_text(seconds: float) -> str:
@@ -99,8 +98,7 @@ def draft(d: dict, site_url: str, sender: dict) -> dict:
     body = "\n".join([
         "Hello SOS team,",
         "",
-        f"I'd like to offer \"{d['name']}\" for the SOS Data Catalog, and would welcome your review first. It was made "
-        "with sos-forge, an open-source tool that builds SOS datasets from open data, and every file below is public.",
+        f"I'd like to offer \"{d['name']}\" for the SOS Data Catalog, and would welcome your review first.",
         "",
         "Description",
         description_of(d),
@@ -110,15 +108,14 @@ def draft(d: dict, site_url: str, sender: dict) -> dict:
         "",
         "Credits",
         f"Dataset Source: {sources}",
-        f"Dataset Developer: {sender['name']}",
-        f"Dataset Visualization Developer: {sender['name']}, with sos-forge (https://github.com/slpenza/sos-forge)",
-        f"Contact: {sender['address']}",
+        # Who made the SOS version; the data's own developers are its sources, above. No Contact line: the email is
+        # from the address NOAA would write to.
+        f"Visualization Developer: {sender['name']} ({site})",
         *(["Full credits, as the dataset's playlist and README carry them:", *(f"- {c}" for c in d["credits"])]
           if d.get("credits") else []),
         "",
         "Licences",
         *(f"- {x}" for x in terms(d.get("credits", []))),
-        f"Every source sos-forge uses, with its terms: {TERMS_DOC}",
         "",
         "Files (each zip holds the dataset and its playlist.sos)",
         *files_of(d),
