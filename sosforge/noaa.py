@@ -82,7 +82,7 @@ def format_of(d: dict) -> str:
     size = f"{d.get('width', 4096)} × {d.get('height', 2048)}"
     if d.get("kind") != "movie":
         return f"a {size} image"
-    return f"{size}, MPEG-4 Part 2 at {round(d.get('source_fps', 30))} fps as NOAA recommends"
+    return f"{size}, MPEG-4 Part 2 at {round(d.get('source_fps', 30))} fps as recommended"
 
 
 def terms(credits: list[str]) -> list[str]:

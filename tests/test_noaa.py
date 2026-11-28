@@ -35,7 +35,7 @@ def test_draft_follows_noaa_checklist():
     assert d["to"] == "sos.support@noaa.gov" and d["subject"] == "Dataset for the SOS Data Catalog: Getting Richer"
     body = d["body"]
     for heading in ("Description", "Credits", "Licences",
-                    "Files (4096 × 2048, MPEG-4 Part 2 at 30 fps as NOAA recommends; each zip holds the dataset and its playlist.sos)"):
+                    "Files (4096 × 2048, MPEG-4 Part 2 at 30 fps as recommended; each zip holds the dataset and its playlist.sos)"):
         assert f"\n{heading}\n" in body
     assert "Average income per person." in body and "Credits: NASA" not in body
     assert "Notable" not in body and "Also rendered" not in body, "the files say what lengths there are"
