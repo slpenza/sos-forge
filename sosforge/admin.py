@@ -265,9 +265,8 @@ class Admin:
         path.write_text(noaa.set_catalog(path.read_text(), slug, url.strip()))
 
 
-def handler(admin: Admin, token: str, port_of: Callable[[], int]) -> type:
-    """Return the request handler for the admin page: the page itself, then JSON actions that each need the token, a local Host and, when the browser sends one, a local Origin. Tested by test_admin.py::test_server_refuses_other_origins_and_tokens."""
-    page = PAGE.read_text().replace("__TOKEN__", token)
+def handler(admin: Admin, token: str, port_of: Callable[[], int], build_of: Callable[[], str] = lambda: "") -> type:
+    """Return the request handler for the admin page: the page itself, drawn with this run's token and build, then JSON actions that each need the token, a local Host and, when the browser sends one, a local Origin. Tested by test_admin.py::test_server_refuses_other_origins_and_tokens."""
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, fmt, *args):
@@ -293,15 +292,17 @@ def handler(admin: Admin, token: str, port_of: Callable[[], int]) -> type:
             if not self.local():
                 return self.reply(403, {"error": "not a local request"})
             if self.path in ("/", "/index.html"):
-                return self.reply(200, page, "text/html")
+                return self.reply(200, PAGE.read_text().replace("__TOKEN__", token).replace("__BUILD__", build_of()),
+                                  "text/html")
             if self.path == "/favicon.ico":   # the browser asks for one; an empty answer keeps its console clean
                 self.send_response(204)
                 self.end_headers()
                 return None
-            if self.path == "/api/state":
+            if self.path in ("/api/state", "/api/build"):
                 if not secrets.compare_digest(self.headers.get("X-Admin-Token", ""), token):
                     return self.reply(403, {"error": "missing or wrong token"})
-                return self.act(admin.state)
+                # The build is what this run was started from; the page reloads when it differs (design/v0/v0.9.4.md).
+                return self.act(admin.state if self.path == "/api/state" else lambda: {"build": build_of()})
             return self.reply(404, {"error": "not found"})
 
         def do_POST(self):
@@ -339,11 +340,11 @@ def handler(admin: Admin, token: str, port_of: Callable[[], int]) -> type:
 ADMIN_PORT = 8041   # in sos-forge's block, 8040-8049, beside sos site --serve on 8040 (design/v0/v0.8.5.md)
 
 
-def serve(admin: Admin, port: int = ADMIN_PORT) -> ThreadingHTTPServer:
-    """Return the admin page's server bound to 127.0.0.1 with a fresh token, not yet serving; port 0 picks a free one. Tested by test_admin.py::test_server_refuses_other_origins_and_tokens."""
-    token = secrets.token_urlsafe(24)
+def serve(admin: Admin, port: int = ADMIN_PORT, token: str | None = None, build: str = "") -> ThreadingHTTPServer:
+    """Return the admin page's server bound to 127.0.0.1, not yet serving, with the given token (its own restart's) or a fresh one, and build, which a test may change on srv.build; port 0 picks a free one. Tested by test_admin.py::test_server_refuses_other_origins_and_tokens."""
+    token = token or secrets.token_urlsafe(24)
     box: dict = {}
-    srv = ThreadingHTTPServer(("127.0.0.1", port), handler(admin, token, lambda: box["port"]))
+    srv = ThreadingHTTPServer(("127.0.0.1", port), handler(admin, token, lambda: box["port"], lambda: srv.build))
     box["port"] = srv.server_address[1]
-    srv.token = token
+    srv.token, srv.build = token, build
     return srv

@@ -711,3 +711,37 @@ def test_admin_offers_catalog_link_once_sent(browser, tmp_path):
         page.close()
     finally:
         srv.shutdown()
+
+
+def test_admin_follows_a_restart_but_not_over_a_draft(browser, tmp_path):
+    """Checks sos admin's page in Chrome reloads itself when the server's build changes, as after it restarts itself, keeping the same token; and that with a draft open it shows the updated notice and keeps the draft until it's cancelled, then reloads. Covers admin.html's build poll over the real server with fake ports, changing srv.build in place of a restart; the restart is tested by test_reload.py."""
+    from sosforge.admin import Admin, Config, serve as serve_admin
+    from test_admin import Fake
+    from test_noaa import SITE
+    (tmp_path / "site.toml").write_text(SITE)
+    admin = Admin(Config(address="sos@example.org", name="Pat Maker", bucket="b", prefix="mail/sos/",
+                         domain="sos.example.org", site_toml=tmp_path / "site.toml"), Fake().ports())
+    srv = serve_admin(admin, 0, build="b1")
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        page, problems = open_page(browser, f"http://127.0.0.1:{srv.server_address[1]}", "/")
+        page.wait_for_selector("#ds-gr button:has-text('Submit to NOAA')")
+        page.evaluate("window.notReloaded = true")
+        srv.build = "b2"
+        page.wait_for_function("() => window.notReloaded === undefined && BUILD === 'b2'", timeout=10000)
+        page.wait_for_selector("#ds-gr button:has-text('Submit to NOAA')")
+        assert page.evaluate("TOKEN") == srv.token and page.is_hidden("#updated")
+        page.click("#ds-gr button:has-text('Submit to NOAA')")
+        page.wait_for_selector("#body-gr")
+        page.fill("#body-gr", "a draft in progress")
+        page.evaluate("window.notReloaded = true")
+        srv.build = "b3"
+        page.wait_for_selector("#updated", state="visible", timeout=10000)
+        page.wait_for_timeout(3500)   # one more poll: still not reloaded over the draft
+        assert page.evaluate("window.notReloaded") is True and page.input_value("#body-gr") == "a draft in progress"
+        page.click("#ds-gr button:has-text('Cancel')")
+        page.wait_for_function("() => window.notReloaded === undefined && BUILD === 'b3'", timeout=10000)
+        assert problems == []
+        page.close()
+    finally:
+        srv.shutdown()

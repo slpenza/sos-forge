@@ -52,6 +52,7 @@
 </header>
 <main>
   <p class="banner" id="banner" hidden></p>
+  <p class="banner" id="updated" hidden>sos admin has updated itself. This page reloads once the open draft or link is sent or cancelled.</p>
   <section id="switch" class="switch"><h2>Suggestions from the site go to</h2><div id="switch-body" class="muted">Loading…</div></section>
   <div class="grid" id="grid"><p class="muted">Loading…</p></div>
   <section id="suggestions" hidden><h2>Suggestions from the site</h2><ul class="thread" id="suggestions-list"></ul></section>
@@ -61,6 +62,7 @@
 // The admin page for `sos admin` (design/v0/v0.5.0.md). It only talks to the local server that served it, which holds
 // the token below for this run and refuses anything without it.
 const TOKEN = '__TOKEN__';
+const BUILD = '__BUILD__';
 let state = null;
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -103,7 +105,7 @@ function editor(d, box, draft) {
   // A test (design/v0/v0.7.3.md): the same email to the test address only, so the editor stays open for the real send.
   const test = el('button', '', state.test_to ? `Send a test to ${state.test_to}` : 'Send a test to me'); test.type = 'button';
   test.disabled = !state.test_to;
-  if (!state.test_to) test.title = 'Set SOSFORGE_TEST_TO in .env.local and restart sos admin';
+  if (!state.test_to) test.title = 'Set SOSFORGE_TEST_TO in .env.local; sos admin restarts itself to read it';
   test.addEventListener('click', async () => {
     err.textContent = ''; note.textContent = '';
     armed = false; send.textContent = `Send to ${draft.to}`;
@@ -224,6 +226,18 @@ async function load() {
 
 document.getElementById('refresh').addEventListener('click', load);
 load();
+
+// sos admin restarts itself when its code or .env.local changes (design/v0/v0.9.4.md), keeping this page's token. Every
+// 3 s the page asks which build is running and reloads to follow it, but never over an open draft or catalog link.
+let updated = false;
+setInterval(async () => {
+  if (!updated) {
+    try { updated = (await api('/api/build')).build !== BUILD; } catch (e) { return; }   // mid-restart: ask again
+  }
+  if (!updated) return;
+  if (document.querySelector('#grid textarea, #grid input')) document.getElementById('updated').hidden = false;
+  else location.reload();
+}, 3000);
 </script>
 </body>
 </html>

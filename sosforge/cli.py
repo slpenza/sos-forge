@@ -6,6 +6,7 @@ import functools
 import http.server
 import logging
 import os
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -15,6 +16,7 @@ from .envfile import load_env_file
 from .recipe import RecipeError, default_search_paths, slugify
 
 LOG = logging.getLogger("sosforge")
+LOADED_ENV: list[str] = []   # the variables main() took from ./.env.local, which a restart or rebuild reads again
 
 TEMPLATE = '''# sos-forge recipe. Preview:  sos build {slug} --preview     Full size:  sos build {slug}
 # Schema: docs/recipe-reference.md
@@ -129,8 +131,26 @@ def cmd_bundle(args) -> int:
     return 0
 
 
+def site_argv(args, out: Path) -> list[str]:
+    """Return the `sos site` command line that builds what args describe into out without serving, for the preview's rebuilds: the same settings, dataset folder, Ask & Answer choice and changes. Tested by test_cli.py::test_site_argv_rebuilds_every_option, which sets each of the site command's options."""
+    argv = [sys.executable, "-m", "sosforge.cli", *(["-v"] if args.verbose else []), "site",
+            "--config", args.config, "--out", str(out)]
+    if args.dist:
+        argv += ["--dist", args.dist]
+    if args.ask_base:
+        argv += ["--ask-base", args.ask_base]
+    if args.no_ask:
+        argv.append("--no-ask")
+    if args.no_check_downloads:
+        argv.append("--no-check-downloads")
+    for repo in args.changes or ():
+        argv += ["--changes", repo]
+    return argv
+
+
 def cmd_site(args) -> int:
-    """Build the sos.stevenpenza.com site into a folder, optionally serving it locally for a look. Tested by test_site.py::test_build_site_end_to_end through build_site(); serving is exercised manually."""
+    """Build the sos.stevenpenza.com site into a folder, optionally serving it locally and rebuilding it beside the served copy whenever its code, settings or datasets change. Tested by test_site.py::test_build_site_end_to_end through build_site() and test_reload.py through rebuild(); serving is exercised manually."""
+    from . import reload
     from .site import build_site
     out = Path(args.out)
     manifest = build_site(Path(args.config), out, dist=Path(args.dist) if args.dist else None,
@@ -138,8 +158,14 @@ def cmd_site(args) -> int:
                           check_downloads=not args.no_check_downloads, changes_from=tuple(args.changes or ()))
     print(f"{out}  ({len(manifest['datasets'])} datasets)")
     if args.serve:
+        if not args.no_reload:
+            env = {k: v for k, v in os.environ.items() if k not in LOADED_ENV}   # the build reads .env.local afresh
+            build = lambda nxt: subprocess.run(site_argv(args, nxt), env=env).returncode == 0
+            watched = reload.sources(args.config, Path.cwd() / ".env.local", args.dist, *(args.changes or ()))
+            reload.watch(watched, lambda: reload.rebuild(build, out))
         handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(out))
-        print(f"serving http://localhost:{args.serve}/  (Ctrl-C to stop)")
+        print(f"serving http://localhost:{args.serve}/  (Ctrl-C to stop{'' if args.no_reload else '; it rebuilds on changes'})",
+              flush=True)   # a log file or the console's pipe sees it now, not when the buffer fills
         http.server.ThreadingHTTPServer(("127.0.0.1", args.serve), handler).serve_forever()
     return 0
 
@@ -152,11 +178,18 @@ def cmd_upload_help(args) -> int:
 
 
 def cmd_admin(args) -> int:
-    """Serve the local admin page for submitting published datasets to NOAA and reading their replies, until Ctrl-C. Tested by test_admin.py through Admin and serve(); the command wrapper and the aws CLI ports are exercised manually."""
+    """Serve the local admin page for submitting published datasets to NOAA and reading their replies until Ctrl-C, restarting itself in place, with the same page token, whenever its code or .env.local changes. Tested by test_admin.py through Admin and serve() and test_reload.py through restart(); the command wrapper and the aws CLI ports are exercised manually."""
+    from . import reload
     from .admin import Admin, aws_ports, load_config, serve
+    token = os.environ.pop(reload.TOKEN_ENV, None)   # set only by this command's own restart; kept from aws's children
     cfg = load_config(Path(args.config))
-    srv = serve(Admin(cfg, aws_ports(cfg)), args.port)
-    print(f"NOAA submissions: http://127.0.0.1:{srv.server_address[1]}/  (local only; Ctrl-C to stop)")
+    # site.toml isn't watched: the page reads its catalog links on each look, and recording one writes it.
+    watched = reload.sources(Path.cwd() / ".env.local")
+    srv = serve(Admin(cfg, aws_ports(cfg)), args.port, token=token, build=reload.fingerprint(watched))
+    if not args.no_reload:
+        reload.watch(watched, lambda: reload.restart(forget=LOADED_ENV, keep={reload.TOKEN_ENV: srv.token}))
+    print(f"NOAA submissions: http://127.0.0.1:{srv.server_address[1]}/  (local only; Ctrl-C to stop"
+          f"{'' if args.no_reload else '; it restarts itself on changes'})", flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
@@ -222,6 +255,9 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--changes", action="append", metavar="REPO",
                    help="another repo whose released For visitors lines join What's new, unlinked (the deployment's)")
     p.add_argument("--serve", type=int, nargs="?", const=8040, help="serve the result locally on this port")
+    p.add_argument("--no-reload", action="store_true",
+                   help="with --serve, keep serving the first build instead of rebuilding when the code, site.toml, "
+                        ".env.local or the --dist folder changes")
     p.set_defaults(fn=cmd_site)
     p = sub.add_parser("upload-help", help="upload the help docs to Ask & Answer with the key in $ASK_UPLOAD_KEY "
                                            "(a release does this)")
@@ -232,6 +268,8 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--config", default="site.toml", help="the site's settings (default ./site.toml)")
     p.add_argument("--port", type=int, default=8041,
                    help="the local port (default 8041, in sos-forge's block 8040-8049; sos site --serve uses 8040)")
+    p.add_argument("--no-reload", action="store_true",
+                   help="keep running this version instead of restarting itself when its code or .env.local changes")
     p.set_defaults(fn=cmd_admin)
     return ap
 
@@ -242,6 +280,7 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s", datefmt="%H:%M:%S")
     loaded = load_env_file(Path.cwd() / ".env.local")
+    LOADED_ENV[:] = loaded
     if loaded:
         LOG.info("loaded %s from .env.local", ", ".join(loaded))
     try:

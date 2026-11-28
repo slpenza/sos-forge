@@ -57,6 +57,12 @@ The site's pages, their scripts and `sos site` live here. Its deployment doesn't
 sos-forge tag (design/v0/v0.9.0.md). `sos site`, `sos upload-help` and `sos admin` read `./site.toml`, so run them
 from there.
 
+Neither local server needs restarting by hand (design/v0/v0.9.4.md). `sos site --serve` rebuilds beside the copy it
+serves whenever the checkout's code, pages or docs, `site.toml`, `.env.local` or the `--dist` folder change, then swaps
+the new build in. `sos admin` restarts itself in place when its code or `.env.local` changes, keeping its port and its
+page's token, and the open page reloads to follow unless a draft is open. A change whose code doesn't import is
+logged and skipped, so the running version stays up. `--no-reload` turns either off.
+
 Every animation also carries `labels.txt`, one line of text per frame. SOS can draw it as fixed labels around the
 sphere: set `[hud] mode = "labels"`, or switch them on from the iPad.
 
@@ -186,7 +192,8 @@ python tools/smoke.py https://sos.stevenpenza.com   # the live site: clean pages
   - **A test first:** "Send a test to …" sends the same email to the address in `SOSFORGE_TEST_TO` instead of NOAA,
     marked as a test and without the copy, so nothing is filed and the dataset stays unsent (design/v0/v0.7.3.md).
   - **Settings:** in `.env.local`, which git ignores: `SOSFORGE_ADMIN_FROM`, `SOSFORGE_ADMIN_NAME`,
-    `SOSFORGE_MAIL_BUCKET` and `SOSFORGE_MAIL_PREFIX`, and optionally `SOSFORGE_TEST_TO`.
+    `SOSFORGE_MAIL_BUCKET` and `SOSFORGE_MAIL_PREFIX`, and optionally `SOSFORGE_TEST_TO`. A change to it takes
+    effect by itself, as `sos admin` restarts to read it.
   - **Acceptance:** when NOAA accepts a dataset, "Record catalog link" writes `noaa_catalog = "<its catalog page>"`
     into sos-site's `site.toml`. Commit that there, and the card links it. The button appears once the dataset has
     a thread. The correspondence never enters a repo.

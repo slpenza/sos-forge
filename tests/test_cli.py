@@ -121,3 +121,33 @@ def test_local_servers_use_sos_forges_ports():
     adm = cli.parser().parse_args(["admin"]).port
     assert (site, adm, admin.ADMIN_PORT) == (8040, 8041, 8041)
     assert all(8040 <= p <= 8049 for p in (site, adm))
+
+
+def test_site_argv_rebuilds_every_option():
+    """Checks the preview's rebuild command carries every option of `sos site` except where it builds to and serving, by setting each option the parser has and parsing the rebuild's command line back, so an option added later without a rebuild flag fails here; and that both servers parse --no-reload. Covers site_argv against parser; running the rebuild is covered by test_reload.py through rebuild()."""
+    import argparse
+    import sys
+    from pathlib import Path
+    site = next(a for a in cli.parser()._actions if isinstance(a, argparse._SubParsersAction)).choices["site"]
+    own = {"help", "out", "serve", "no_reload"}
+    argv = ["-v", "site", "--out", "served", "--serve", "8040"]
+    for a in site._actions:
+        if a.dest in own:
+            continue
+        if isinstance(a, argparse._StoreTrueAction):
+            argv.append(a.option_strings[-1])
+        elif isinstance(a, argparse._AppendAction):
+            argv += [a.option_strings[-1], f"{a.dest}-1", a.option_strings[-1], f"{a.dest}-2"]
+        else:
+            argv += [a.option_strings[-1], f"{a.dest}-value"]
+    args = cli.parser().parse_args(argv)
+    rebuild = cli.site_argv(args, Path("served.next"))
+    assert rebuild[:3] == [sys.executable, "-m", "sosforge.cli"]
+    again = cli.parser().parse_args(rebuild[3:])
+    assert again.out == "served.next" and again.serve is None and again.verbose is True
+    for a in site._actions:
+        if a.dest not in own:
+            assert getattr(again, a.dest) == getattr(args, a.dest), a.dest
+    assert cli.parser().parse_args(["site", "--serve", "--no-reload"]).no_reload is True
+    assert cli.parser().parse_args(["admin", "--no-reload"]).no_reload is True
+    assert cli.parser().parse_args(["admin"]).no_reload is False

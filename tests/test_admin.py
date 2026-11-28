@@ -233,3 +233,28 @@ def test_server_refuses_other_origins_and_tokens(setup):
         assert urllib.request.urlopen(f"http://127.0.0.1:{port}/").status == 200
     finally:
         srv.shutdown()
+
+
+def test_server_keeps_a_restarts_token_and_reports_its_build(setup):
+    """Checks a server given its own restart's token serves that token, not a fresh one, and draws its build into the page; /api/build answers only with the token, and follows srv.build as the page sees it after a restart. Covers serve's token and build and the /api/build route; the page following a new build is tested by test_browser.py::test_admin_follows_a_restart_but_not_over_a_draft."""
+    admin, _ = setup
+    srv = serve(admin, 0, token="kept-token", build="b1")
+    port = srv.server_address[1]
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        assert srv.token == "kept-token"
+        status, page = call(port, "GET", "/")
+        assert status == 200 and "const TOKEN = 'kept-token';" in page and "const BUILD = 'b1';" in page
+        assert call(port, "GET", "/api/build")[0] == 403
+        assert call(port, "GET", "/api/build", token="wrong")[0] == 403
+        assert call(port, "GET", "/api/build", token="kept-token") == (200, {"build": "b1"})
+        srv.build = "b2"
+        assert call(port, "GET", "/api/build", token="kept-token") == (200, {"build": "b2"})
+        assert "const BUILD = 'b2';" in call(port, "GET", "/")[1]
+    finally:
+        srv.shutdown()
+    fresh = serve(admin, 0)
+    try:
+        assert fresh.token and fresh.token != "kept-token" and fresh.build == ""
+    finally:
+        fresh.server_close()
