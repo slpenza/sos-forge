@@ -671,7 +671,7 @@ def test_admin_sends_a_test(browser, tmp_path):
         page, problems = open_page(browser, url, "/")
         page.click("#ds-gr button:has-text('Draft a submission')")
         page.wait_for_selector("#body-gr")
-        body = noaa.FILL.sub("The 1820s start nearly level.", admin.draft("gr")["body"])
+        body = admin.draft("gr")["body"] + "\nThe 1820s start nearly level."
         page.fill("#body-gr", body)
         assert page.is_disabled("#ds-gr button:has-text('Send to sos.support@noaa.gov')")
         page.click("#ds-gr button:has-text('Send a test to tester@example.net')")

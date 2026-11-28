@@ -51,22 +51,12 @@ def description_of(d: dict) -> str:
     return re.sub(r"\s*Credits:.*$", "", d.get("playlist", {}).get("description", ""), flags=re.S).strip()
 
 
-def features(d: dict) -> list[str]:
-    """Return the notable features a dataset's manifest entry can state for itself (size, length, versions), followed by one marked line asking for what presenters should point out. Tested by test_noaa.py::test_draft_follows_noaa_checklist."""
+def format_of(d: dict) -> str:
+    """Return what NOAA checks a file against, for the Files heading: a movie's size, codec and frame rate, or a still's size. Tested by test_noaa.py::test_draft_follows_noaa_checklist."""
     size = f"{d.get('width', 4096)} × {d.get('height', 2048)}"
     if d.get("kind") != "movie":
-        out = [f"A still image, {size}."]
-    else:
-        out = [f"A {length_text(d.get('duration_s', 0))} movie at {round(d.get('source_fps', 30))} fps, {size}, in MPEG-4 "
-               "Part 2 as NOAA recommends, with an H.264 copy."]
-        extra = [x for x in d.get("lengths", []) if not x.get("default")]
-        if extra:
-            out.append("Also rendered at " + ", ".join(length_text(x["seconds"]) for x in extra)
-                       + ", each frame drawn fresh rather than slowed down.")
-        if any(x.get("labels") for x in d.get("lengths", [])):
-            out.append("Every length also comes with its text as SOS labels (labels.txt) instead of painted on the globe.")
-    out.append("[[What presenters should point out: write two or three lines here]]")
-    return out
+        return f"a {size} image"
+    return f"{size}, MPEG-4 Part 2 at {round(d.get('source_fps', 30))} fps as NOAA recommends"
 
 
 def terms(credits: list[str]) -> list[str]:
@@ -79,20 +69,30 @@ def terms(credits: list[str]) -> list[str]:
     return out or ["[[Terms of use for this dataset's data]]"]
 
 
-def files_of(d: dict) -> list[str]:
-    """Return one line per published zip of a dataset, standard length first, each naming the file and its link. Tested by test_noaa.py::test_draft_follows_noaa_checklist."""
+def files_of(d: dict, site: str = "") -> list[str]:
+    """Return the recommended length's zips, each line naming its version (text painted on, its H.264 copy, or text as SOS labels) before its link, under a heading naming that length when there are others, then one line naming the other lengths and the gallery that has them. Tested by test_noaa.py::test_files_offer_the_recommended_length and test_draft_follows_noaa_checklist."""
+    lengths = d.get("lengths") or []
+    main = next((x for x in lengths if x.get("default")), lengths[0] if lengths else {})
+    labels = main.get("labels") or d.get("labels")
+    named = "Text painted on" if labels else ("Image" if d.get("kind") == "texture" else "Movie")
+    # The dataset's own downloads are its recommended length's, so both are listed, each zip once.
     seen, lines = set(), []
-    groups = [d.get("downloads", [])] + [x.get("downloads", []) + [x["labels"]] if x.get("labels") else x.get("downloads", [])
-                                         for x in d.get("lengths", [])]
-    for f in (f for g in groups for f in g):
+    for f in [*d.get("downloads", []), *main.get("downloads", [])]:
         if f and f["url"] not in seen:
             seen.add(f["url"])
-            lines.append(f"- {f['label']}: {f['url']}")
-    return lines
+            lines.append(f"- {named}, H.264: {f['url']}" if "h264" in f["label"] else f"- {named}: {f['url']}")
+    if labels and labels["url"] not in seen:
+        lines.append(f"- Text as SOS labels: {labels['url']}")
+    others = [length_text(x["seconds"]) for x in sorted(lengths, key=lambda x: x["seconds"]) if x is not main]
+    if not others:
+        return lines
+    listed = others[0] if len(others) == 1 else f"{', '.join(others[:-1])} and {others[-1]}"
+    return [f"{length_text(main['seconds'])} (recommended):", *lines,
+            f"Also available at {listed}, from the gallery: {site.rstrip('/')}"]
 
 
 def draft(d: dict, site_url: str, sender: dict) -> dict:
-    """Return the first email for submitting a published dataset, {to, subject, body}, laid out as NOAA's catalog page asks: description, notable features, credits, each source's licence and the files, with a [[...]] line left to fill in. Tested by test_noaa.py::test_draft_follows_noaa_checklist and test_draft_states_each_sources_terms."""
+    """Return the first email for submitting a published dataset, {to, subject, body}: the ask, the description, the credits, each source's licence and the files with their format, short enough to be read at once, with a [[...]] line only where a source's terms are unknown. Tested by test_noaa.py::test_draft_follows_noaa_checklist and test_draft_states_each_sources_terms."""
     site = site_url.rstrip("/")
     sources = "; ".join(f"{s['label']} ({s['url']})" for s in d.get("sources", [])) or "; ".join(d.get("credits", []))
     body = "\n".join([
@@ -102,9 +102,6 @@ def draft(d: dict, site_url: str, sender: dict) -> dict:
         "",
         "Description",
         description_of(d),
-        "",
-        "Notable features",
-        *(f"- {x}" for x in features(d)),
         "",
         "Credits",
         f"Dataset Source: {sources}",
@@ -117,8 +114,8 @@ def draft(d: dict, site_url: str, sender: dict) -> dict:
         "Licences",
         *(f"- {x}" for x in terms(d.get("credits", []))),
         "",
-        "Files (each zip holds the dataset and its playlist.sos)",
-        *files_of(d),
+        f"Files ({format_of(d)}; each zip holds the dataset and its playlist.sos)",
+        *files_of(d, site),
         "",
         f"Preview it on a sphere in a browser: {site}/simulator.html?d={d['slug']}",
         "",

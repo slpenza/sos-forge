@@ -82,10 +82,10 @@ def test_admin_files_drafts_sends_and_records(setup):
     st = admin.state()
     assert st["ready"] is False and [d["status"] for d in st["datasets"]] == ["Not submitted", "In NOAA's SOS Data Catalog"]
     d = admin.draft("gr")
-    assert d["reply"] is None and d["subject"].endswith("Getting Richer") and "[[" in d["body"]
+    assert d["reply"] is None and d["subject"].endswith("Getting Richer") and "[[" not in d["body"]
     with pytest.raises(ValueError, match="fill in or remove"):
-        admin.send("gr", d["subject"], d["body"], None)
-    body = noaa.FILL.sub("The 1820s start nearly level.", d["body"])
+        admin.send("gr", d["subject"], d["body"] + "\n[[a line to fill]]", None)
+    body = d["body"] + "\nThe 1820s start nearly level."
     with pytest.raises(PermissionError, match="nothing was sent"):
         admin.send("gr", d["subject"], body, None)
     assert fake.sent == []
@@ -126,13 +126,13 @@ def test_send_a_test(setup):
     """Checks a test send: refused with the setting's name while no test address is set, and refused with [[...]] lines like a real send; once set it goes even while replies wouldn't be stored, only to the test address with no copy, as the same subject and text marked as a test; and a stored copy of it would still leave the dataset unsent, with the next draft the submission. Covers Admin.send's test path and state's test_to; the email arriving is checked by hand with sos admin."""
     admin, fake = setup
     d = admin.draft("gr")
-    body = noaa.FILL.sub("The 1820s start nearly level.", d["body"])
+    body = d["body"] + "\nThe 1820s start nearly level."
     assert admin.state()["test_to"] is None
     with pytest.raises(ValueError, match="SOSFORGE_TEST_TO"):
         admin.send("gr", d["subject"], body, None, test=True)
     admin.cfg.test_to = "tester@example.net"
     with pytest.raises(ValueError, match="fill in or remove"):
-        admin.send("gr", d["subject"], d["body"], None, test=True)
+        admin.send("gr", d["subject"], d["body"] + "\n[[a line to fill]]", None, test=True)
     assert fake.sent == [] and fake.ready is False and admin.state()["test_to"] == "tester@example.net"
     assert admin.send("gr", d["subject"], body, None, test=True) == "ses-1"
     data, sender, to, bcc = fake.sent[0]

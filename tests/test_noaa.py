@@ -30,33 +30,47 @@ STILL = {"slug": "aurora", "name": "Aurora Forecast", "kind": "texture", "width"
 
 
 def test_draft_follows_noaa_checklist():
-    """Checks a submission draft goes to NOAA's catalog address with the description (without the appended credits), notable features stated from the manifest, the credits NOAA asks for, every zip once and a simulator link, and that its one [[...]] line is caught until it is filled. Covers draft, description_of, features, files_of, length_text and unfilled; whether NOAA likes the wording is not tested."""
+    """Checks a submission draft goes to NOAA's catalog address with the description (without the appended credits), no notable features, the credits, the files under a heading giving their format, and a simulator link, with nothing left to fill when every source's terms are known; and that a [[...]] line is caught until it is filled. Covers draft, description_of, format_of, files_of, length_text and unfilled; whether NOAA likes the wording is not tested."""
     d = noaa.draft(MOVIE, "https://sos.example.org/", SENDER)
     assert d["to"] == "sos.support@noaa.gov" and d["subject"] == "Dataset for the SOS Data Catalog: Getting Richer"
     body = d["body"]
-    for heading in ("Description", "Notable features", "Credits", "Licences",
-                    "Files (each zip holds the dataset and its playlist.sos)"):
+    for heading in ("Description", "Credits", "Licences",
+                    "Files (4096 × 2048, MPEG-4 Part 2 at 30 fps as NOAA recommends; each zip holds the dataset and its playlist.sos)"):
         assert f"\n{heading}\n" in body
     assert "Average income per person." in body and "Credits: NASA" not in body
-    assert "- A 40 s movie at 30 fps, 4096 × 2048, in MPEG-4 Part 2" in body
-    assert "- Also rendered at 20 s, 1 min 41 s, each frame drawn fresh" in body
-    assert "SOS labels (labels.txt)" in body
+    assert "Notable" not in body and "Also rendered" not in body, "the files say what lengths there are"
     assert "Dataset Source: Maddison Project Database 2023 (https://example.com/maddison)" in body
     assert "Visualization Developer: Pat Maker (https://sos.example.org)" in body
     assert "Dataset Developer" not in body and "Contact:" not in body and "sos-forge" not in body.split("Licences")[0], \
         "credits name the person, once, and the email says nothing of the tool before its licences"
     assert "carry them:\n- NASA Blue Marble, via NASA Global Imagery Browse Services (GIBS), part of NASA's ESDIS\n" \
            "- Maddison Project Database 2023; Our World in Data (CC BY 4.0)\n" in body
-    zips = [line for line in body.splitlines() if line.startswith("- gr_")]
-    assert len(zips) == len(set(zips)) == 7 and zips[0] == f"- gr_4k.zip: {REL}/gr_4k.zip"
+    zips = [line for line in body.split("playlist.sos)\n")[1].split("\n\n")[0].splitlines() if line.startswith("- ")]
+    assert len(zips) == len(set(zips)) == 3 and zips[0] == f"- Text painted on: {REL}/gr_4k.zip", "the recommended length's zips, once"
+    assert "Also available at 20 s and 1 min 41 s, from the gallery: https://sos.example.org\n" in body
     assert "https://sos.example.org/simulator.html?d=gr" in body
-    assert noaa.unfilled(body) == ["[[What presenters should point out: write two or three lines here]]"]
-    assert noaa.unfilled(body.replace(noaa.unfilled(body)[0], "The 1820s start nearly level.")) == []
+    assert noaa.unfilled(body) == [], "nothing to fill when every source's terms are known"
+    assert noaa.unfilled(body + "\n[[a line to fill]]") == ["[[a line to fill]]"]
     still = noaa.draft(STILL, "https://sos.example.org", SENDER)["body"]
-    assert "- A still image, 4096 × 2048." in still and "movie" not in still.split("Credits")[0].split("Notable")[1]
+    assert "\nFiles (a 4096 × 2048 image; each zip holds the dataset and its playlist.sos)\n" in still and "movie" not in still.lower()
     assert "Dataset Source: NOAA Space Weather Prediction Center" in still
     assert [noaa.length_text(s) for s in (40.4, 60, 101, 0)] == ["40 s", "1 min", "1 min 41 s", "0 s"]
 
+
+
+def test_files_offer_the_recommended_length():
+    """Checks the draft's files are the recommended length's, under a heading naming it, each line naming its version before its link, with the dataset's own downloads once, then one line naming the other lengths shortest first and the gallery; a still or single-length dataset is its lines alone, and one without labels names its files as the movie. Covers files_of; how NOAA reads the list is not tested."""
+    assert noaa.files_of(MOVIE, "https://sos.example.org/") == [
+        "40 s (recommended):",
+        f"- Text painted on: {REL}/gr_4k.zip", f"- Text painted on, H.264: {REL}/gr_4k_h264.zip",
+        f"- Text as SOS labels: {REL}/gr_labels_4k.zip",
+        "Also available at 20 s and 1 min 41 s, from the gallery: https://sos.example.org",
+    ]
+    assert noaa.files_of(STILL, "https://sos.example.org") == [f"- Image: {REL}/aurora_4k.zip"]
+    plain = {**MOVIE, "lengths": [{"seconds": 40, "default": True, "downloads": MOVIE["downloads"]}]}
+    assert noaa.files_of(plain) == [f"- Movie: {REL}/gr_4k.zip", f"- Movie, H.264: {REL}/gr_4k_h264.zip"]
+    three = {**MOVIE, "lengths": [*MOVIE["lengths"], {"seconds": 10, "default": False, "downloads": []}]}
+    assert noaa.files_of(three, "https://s.example")[-1] == "Also available at 10 s, 20 s and 1 min 41 s, from the gallery: https://s.example"
 
 
 def test_draft_states_each_sources_terms():
