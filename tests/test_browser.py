@@ -210,7 +210,7 @@ def test_pages_load_clean(browser, origin, path):
 
 
 def test_gallery_cards_set_downloads(browser, origin):
-    """Checks the cards show date and length pills and the Data line, that the Length and Text selects set what Open in simulator opens and what Download fetches, and that a single-length movie and a still keep a plain Download link and no selects, and that only a dataset with a NOAA catalog link shows it. Covers gallery.js card, versions.js versionPicker and the pace wording; this test is not itself tested."""
+    """Checks the cards show date and length pills and the Data line, that the Length and Text selects set what Open in simulator opens and what Download fetches, starting on SOS labels with painted text the choice, and that a single-length movie and a still keep a plain Download link and no selects, and that only a dataset with a NOAA catalog link shows it. Covers gallery.js card, versions.js versionPicker and the pace wording; this test is not itself tested."""
     page, problems = open_page(browser, origin, "/")
     cards = page.locator(".card")
     assert cards.count() == 3
@@ -221,17 +221,18 @@ def test_gallery_cards_set_downloads(browser, origin):
     length, text = tiny.get_by_label("Length"), tiny.get_by_label("Text")
     sim, dl = tiny.locator(".actions a.primary"), tiny.locator(".actions a.btn:not(.primary)")
     assert length.locator("option").all_inner_texts() == ["1 s · 0.5 s/day", "3 s · 1.5 s/day"]
-    assert text.locator("option").all_inner_texts() == ["Painted into the picture", "SOS labels, fixed on the sphere"]
+    assert text.locator("option").all_inner_texts() == ["SOS labels, fixed on the sphere", "Painted into the picture"]
     state = lambda: (sim.get_attribute("href"), dl.get_attribute("href").rsplit("/", 1)[1], dl.inner_text())
-    assert state() == ("simulator.html?d=tiny", "tiny_256x128.zip", "Download")
+    assert text.input_value() == "labels", "SOS labels by default"
+    assert state() == ("simulator.html?d=tiny", "tiny_labels_256x128.zip", "Download")
     assert tiny.locator(".poster a").get_attribute("href") == "simulator.html?d=tiny"
     length.select_option("3")
-    assert state() == ("simulator.html?d=tiny&s=3", "tiny_3s_256x128.zip", "Download")
-    text.select_option("labels")
-    assert state() == ("simulator.html?d=tiny&s=3&text=labels", "tiny_3s_labels_256x128.zip", "Download")
-    assert tiny.locator(".poster a").get_attribute("href") == "simulator.html?d=tiny&s=3&text=labels"
+    assert state() == ("simulator.html?d=tiny&s=3", "tiny_3s_labels_256x128.zip", "Download")
+    text.select_option("painted")
+    assert state() == ("simulator.html?d=tiny&s=3&text=painted", "tiny_3s_256x128.zip", "Download")
+    assert tiny.locator(".poster a").get_attribute("href") == "simulator.html?d=tiny&s=3&text=painted"
     length.select_option("1")
-    assert state() == ("simulator.html?d=tiny&text=labels", "tiny_labels_256x128.zip", "Download")
+    assert state() == ("simulator.html?d=tiny&text=painted", "tiny_256x128.zip", "Download")
     assert tiny.locator(".catalog").count() == 0 and still.locator(".catalog").count() == 0
     assert second.locator(".catalog a").inner_text() == "In NOAA's SOS Data Catalog"
     assert second.locator(".catalog a").get_attribute("href") == "https://sos.noaa.gov/catalog/datasets/second/"
@@ -251,13 +252,13 @@ def test_flat_preview_plays_with_captions(browser, origin):
     first.evaluate("v => new Promise(r => { const t = () => v.currentTime > 0.3 ? r() : setTimeout(t, 50); t(); })")
     track = first.evaluate("v => { const t = v.textTracks[0]; return { mode: t.mode, cues: t.cues.length, line: t.cues[0].line,"
                            " text: t.cues[0].text, active: [...t.activeCues].map(c => c.text) }; }")
-    assert track["mode"] == "showing" and track["cues"] == 30 and track["line"] == 0 and track["text"] == "Frame 0"
-    assert track["active"] and track["active"][0].startswith("Frame ")
+    assert track["mode"] == "showing" and track["cues"] == 30 and track["line"] == 0 and track["text"] == "Label 0"
+    assert track["active"] and track["active"][0].startswith("Label "), "the default, SOS labels, plays first"
     cards.nth(0).get_by_label("Length").select_option("3")
-    cards.nth(0).get_by_label("Text").select_option("labels")
+    cards.nth(0).get_by_label("Text").select_option("painted")
     swapped = cards.nth(0).locator("video")
     swapped.evaluate("v => new Promise(r => { const t = () => v.currentTime > 0.1 && v.textTracks[0]?.cues?.length ? r() : setTimeout(t, 50); t(); })")
-    assert swapped.evaluate("v => [new URL(v.src).pathname, v.textTracks[0].cues[0].text]") == ["/datasets/tiny/3s_labels/preview.mp4", "Both 0"]
+    assert swapped.evaluate("v => [new URL(v.src).pathname, v.textTracks[0].cues[0].text]") == ["/datasets/tiny/3s/preview.mp4", "Three 0"]
     first = swapped
     cards.nth(1).locator(".play").click()
     cards.nth(1).locator("video").evaluate("v => new Promise(r => { const t = () => v.currentTime > 0.2 ? r() : setTimeout(t, 50); t(); })")
@@ -286,14 +287,14 @@ def label_box(page):
 
 
 def test_simulator_labels_on_the_sphere(browser, origin):
-    """Checks the SOS-labels version starts with its labels on and the painted one with them off, as their playlists say; that the label is drawn on the sphere's front below the equator, follows the frames, stays put while the picture turns by Spin, a sideways drag or the arrow keys, moves when an up-and-down drag changes the viewing height, and still shows the last frame's line at the end of the movie. Covers simulator.js showLabel, setLabels and turn, attachControls, Globe.setLabel and the label shader against a real WebGL sphere; this test is not itself tested."""
-    page, problems = open_page(browser, origin, "/simulator.html?d=tiny")
+    """Checks the painted version (?text=painted) starts with its labels off and the default, SOS labels, with them on, as their playlists say; that the label is drawn on the sphere's front below the equator, follows the frames, stays put while the picture turns by Spin, a sideways drag or the arrow keys, moves when an up-and-down drag changes the viewing height, and still shows the last frame's line at the end of the movie. Covers simulator.js showLabel, setLabels and turn, attachControls, Globe.setLabel and the label shader against a real WebGL sphere; this test is not itself tested."""
+    page, problems = open_page(browser, origin, "/simulator.html?d=tiny&text=painted")
     toggle, text = page.locator("#labels-toggle"), page.locator("#label-text")
     page.wait_for_function("() => document.getElementById('time').textContent !== '0:00 / 0:00'", timeout=15000)
     assert toggle.get_attribute("aria-pressed") == "false" and text.text_content() == ""
     toggle.click()
     page.wait_for_function("() => document.getElementById('label-text').textContent.startsWith('Frame ')", timeout=15000)
-    page.goto(origin + "/simulator.html?d=tiny&text=labels", wait_until="networkidle")
+    page.goto(origin + "/simulator.html?d=tiny", wait_until="networkidle")
     page.wait_for_function("() => document.getElementById('label-text').textContent.startsWith('Label ')", timeout=15000)
     first = text.text_content()
     page.wait_for_function("t => document.getElementById('label-text').textContent !== t", arg=first, timeout=15000)
@@ -347,8 +348,8 @@ def test_simulator_labels_on_the_sphere(browser, origin):
 
 
 def test_simulator_switches_versions(browser, origin):
-    """Checks the simulator opens the version a card link names, shows the same Length and Text selects, and switching plays that version's preview and labels from the same place, with labels on for the SOS-labels version, recording it in the address; a dataset without versions hides the selects. Covers simulator.js playVersion and loadGallery with versions.js in a real browser; this test is not itself tested."""
-    page, problems = open_page(browser, origin, "/simulator.html?d=tiny&s=3")
+    """Checks the simulator opens the version a card link names, shows the same Length and Text selects, and switching plays that version's preview and labels from the same place, with labels on for the SOS-labels version, recording it in the address, where the default, SOS labels, needs no text=; a dataset without versions hides the selects. Covers simulator.js playVersion and loadGallery with versions.js in a real browser; this test is not itself tested."""
+    page, problems = open_page(browser, origin, "/simulator.html?d=tiny&s=3&text=painted")
     toggle = page.locator("#labels-toggle")
     page.wait_for_function("() => !document.getElementById('labels-toggle').disabled", timeout=15000)
     toggle.click()                                      # the painted version ships its labels hidden
@@ -361,7 +362,7 @@ def test_simulator_switches_versions(browser, origin):
     page.wait_for_function("() => document.getElementById('label-text').textContent === 'Three 15'", timeout=15000)
     text.select_option("labels")
     page.wait_for_function("() => document.getElementById('label-text').textContent === 'Both 15'", timeout=15000)
-    assert page.evaluate("() => location.search") == "?d=tiny&s=3&text=labels"
+    assert page.evaluate("() => location.search") == "?d=tiny&s=3"
     assert page.locator("#play").inner_text() == "Play" and toggle.get_attribute("aria-pressed") == "true"
     assert page.locator("#ds-downloads a").all_inner_texts() == ["tiny_3s_labels_256x128.zip"]
     page.locator("#dataset").select_option("second")

@@ -3,22 +3,28 @@
 // versions.test.mjs; versionPicker builds DOM and is tested in the browser.
 import { lengthLabel, paceLabel } from './lengths.js';
 
+// SOS labels first: they're the default wherever a length has them, and painted text is the choice (design/v0/v0.9.10.md).
 export const STYLES = [
-  { value: 'painted', text: 'Painted into the picture' },
   { value: 'labels', text: 'SOS labels, fixed on the sphere' },
+  { value: 'painted', text: 'Painted into the picture' },
 ];
 
 /**
- * Return the version a reader picked, {length, style, video, labels, downloads, isDefault}, falling back to the default length and painted text for anything missing or unknown. Tested by versions.test.mjs.
+ * Return a length's default text style: SOS labels when it has them, else painted text. Tested by versions.test.mjs.
+ */
+export const defaultStyle = (length) => (length && length.labels ? 'labels' : 'painted');
+
+/**
+ * Return the version a reader picked, {length, style, video, labels, downloads, isDefault}, falling back to the default length and its default text, SOS labels where it has them, for anything missing or unknown; painted text only when asked for. Tested by versions.test.mjs.
  */
 export function pickVersion(d, seconds, style) {
   const lengths = d.lengths || [];
   const length = lengths.find((l) => l.seconds === Number(seconds)) || lengths.find((l) => l.default) || null;
-  const s = style === 'labels' && length && length.labels ? 'labels' : 'painted';
+  const s = style === 'painted' ? 'painted' : defaultStyle(length);
   const preview = (length && length.previews && length.previews[s]) || { video: d.preview, labels: d.labels };
   const downloads = !length ? d.downloads || [] : s === 'labels' ? [length.labels] : length.downloads;
   return { length, style: s, video: preview.video, labels: preview.labels, downloads,
-    isDefault: (!length || length.default) && s === 'painted' };
+    isDefault: (!length || length.default) && s === defaultStyle(length) };
 }
 
 /**
@@ -30,12 +36,12 @@ export function versionKind(v) {
 }
 
 /**
- * Return the simulator link for a version, naming the length and text style only when they differ from the default. Tested by versions.test.mjs.
+ * Return the simulator link for a version, naming the length and text style only when they differ from the default, so painted text is ?text=painted. Tested by versions.test.mjs.
  */
 export function simulatorHref(slug, v) {
   const q = new URLSearchParams({ d: slug });
   if (v.length && !v.length.default) q.set('s', String(v.length.seconds));
-  if (v.style === 'labels') q.set('text', 'labels');
+  if (v.style !== defaultStyle(v.length)) q.set('text', v.style);
   return `simulator.html?${q}`;
 }
 
