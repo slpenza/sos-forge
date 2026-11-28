@@ -562,6 +562,9 @@ def test_home_ask_box_hands_the_question_to_help(browser, origin_ask, origin):
     height = "e => Math.round(e.getBoundingClientRect().height)"
     heights = [x.evaluate(height) for x in (page.locator(".cta a.btn"), box.locator("input"), box.locator("button"))]
     assert len(set(heights)) == 1, f"Read the help, the field and Ask are one height: {heights}"
+    radius = "e => getComputedStyle(e).borderRadius"
+    radii = [x.evaluate(radius) for x in (page.locator(".cta a.btn"), box.locator("input"), box.locator("button"))]
+    assert len(set(radii)) == 1, f"Read the help, the field and Ask have one corner radius: {radii}"
     assert page.locator(".cta a.btn").all_inner_texts() == ["Read the help"]
     assert page.locator('link[href="ask/ask-panel.css"]').count() == 1
     assert problems == []

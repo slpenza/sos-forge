@@ -56,6 +56,9 @@ main.narrow { max-width: 860px; }
 /* The field and Ask at a .btn's rendered height (its 36 px floor grows to 40 px with its line), not Ask & Answer's
    46 px, so the row's three controls line up. The same test compares the three heights, so a .btn change shows. */
 .cta .ask-box .ask-boxfield, .cta .ask-box .ask-boxbtn { min-height: 40px; }
+/* The field's corners rounded as a .btn's, not Ask & Answer's square ones, so the row reads as one set of controls
+   (design/v0/v0.9.7.md). The same test compares its radius with Read the help's. */
+.cta .ask-box .ask-boxfield { border-radius: 8px; }
 
 .grid { display: grid; gap: var(--gap); grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
 .card { display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius); overflow: hidden; }
