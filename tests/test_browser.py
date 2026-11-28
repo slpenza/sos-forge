@@ -476,7 +476,7 @@ def test_suggest_form(browser, origin):
 
 
 def test_counts_views_and_downloads(browser, origin):
-    """Checks counting is off unless config.json turns it on; when on, a page view sends its page and whether the visit began there, a view reached from another page of the site isn't a new visit, and a Download click sends its dataset and version (here SOS labels), with no cookie set; nothing about the visitor is sent. Covers count.js with gallery.js's and versions.js's marks on the Download link, against a stand-in /api/hit; the counter itself is tested by infra/test/metrics.test.mjs."""
+    """Checks counting is off unless config.json turns it on; when on, a page view sends its path and the page it came from, even from a browser sending Do Not Track and Global Privacy Control, and a Download click sends its dataset and version (here SOS labels), with no cookie set and nothing else about the visitor sent. Covers count.js with gallery.js's and versions.js's marks on the Download link, against a stand-in /api/hit; the counter itself is tested in sos-site's infra/test/metrics.test.mjs."""
     hits = []
 
     def track(page):
@@ -491,6 +491,8 @@ def test_counts_views_and_downloads(browser, origin):
     off.close()
 
     page = browser.new_page(viewport={"width": 1280, "height": 900})
+    page.add_init_script("Object.defineProperty(navigator, 'doNotTrack', { get: () => '1' });"
+                         "Object.defineProperty(navigator, 'globalPrivacyControl', { get: () => true });")
     problems = watch(page, origin)
     track(page)
     page.route("**/config.json", lambda r: r.fulfill(status=200, content_type="application/json",
@@ -498,7 +500,8 @@ def test_counts_views_and_downloads(browser, origin):
     page.route("https://github.com/**", lambda r: r.fulfill(status=204))   # the zip itself isn't fetched
     page.goto(origin + "/", wait_until="networkidle")
     page.wait_for_timeout(500)
-    assert hits == [{"kind": "view", "page": "home", "entry": True}]
+    assert page.evaluate("[navigator.doNotTrack, navigator.globalPrivacyControl]") == ["1", True]
+    assert hits == [{"kind": "view", "path": "/", "ref": ""}], "counted like any browser, signals or not"
     tiny = page.locator(".card").nth(0)
     tiny.get_by_label("Text").select_option("labels")
     tiny.locator(".actions a.btn:not(.primary)").click()
@@ -507,7 +510,7 @@ def test_counts_views_and_downloads(browser, origin):
     page.locator('nav a[href="simulator.html"]').click()
     page.wait_for_url("**/simulator.html")
     page.wait_for_timeout(800)
-    assert hits[-1] == {"kind": "view", "page": "simulator", "entry": False}
+    assert hits[-1] == {"kind": "view", "path": "/simulator.html", "ref": f"{origin}/"}
     assert page.context.cookies() == []
     assert problems == []
     page.close()

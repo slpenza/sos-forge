@@ -1,22 +1,15 @@
-// Tests for the site's anonymous counts in the page. Run: node --test site/js/*.test.mjs
+// Tests for the site's counts in the page. Run: node --test site/js/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { counting, isEntry } from './count.js';
+import { viewHit } from './count.js';
 import { versionKind } from './versions.js';
 
-test('a visit begins when the visitor came from nowhere or from another site', () => {
-  const site = 'https://sos.stevenpenza.com';
-  assert.equal(isEntry('', site), true);
-  assert.equal(isEntry('https://www.google.com/', site), true);
-  assert.equal(isEntry('https://sos.stevenpenza.com/simulator.html', site), false);
-  assert.equal(isEntry('not a url', site), true);
-});
-
-test('Do Not Track and Global Privacy Control turn counting off', () => {
-  assert.equal(counting({}), true);
-  assert.equal(counting({ doNotTrack: '1' }), false);
-  assert.equal(counting({ globalPrivacyControl: true }), false);
-  assert.equal(counting({ doNotTrack: '0', globalPrivacyControl: false }), true);
+// That the counter files these as views is tested beside it, in sos-site's infra/test/forge-agrees.test.mjs.
+test('a view names its path and the page it came from, and every browser sends it alike', () => {
+  assert.deepEqual(viewHit('/', ''), { kind: 'view', path: '/', ref: '' });
+  assert.deepEqual(viewHit('/simulator.html', 'https://sos.stevenpenza.com/'),
+    { kind: 'view', path: '/simulator.html', ref: 'https://sos.stevenpenza.com/' });
+  assert.deepEqual(viewHit('/', undefined), { kind: 'view', path: '/', ref: '' });
 });
 
 // That these are the kinds the counter knows is tested beside the counter, in sos-site's infra/test (design/v0/v0.9.0.md).

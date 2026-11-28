@@ -49,7 +49,9 @@ README has the exact commands and checksums).
   (design/v0/v0.6.0.md; `sos admin` switches whether they go there or to a
   test address, design/v0/v0.7.2.md)
 
-- **Anonymous counts** of page views and Download clicks, with no cookie or identifier, when `[site] count` is on.
+- **Counts** of page views, unique visitors and Download clicks, when `[site] count` is on. The deployment's counter
+  files them with stevenpenza.com's shared visits module: daily totals, each browser counted once a day by a salted
+  hash kept under two days, every browser alike, and never the owner's marked browser. The pages set no cookie.
   Every five minutes a Lambda publishes them as `status/sos.json` for stevenpenza.com's dashboard (design/v0/v0.7.0.md)
 
 The site's pages, their scripts and `sos site` live here. Its deployment doesn't: the CDK stack and its API, the live
