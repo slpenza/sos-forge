@@ -6,6 +6,7 @@ import subprocess
 
 import pytest
 
+from conftest import REPO
 from sosforge.changes import KINDS, released, visitor_changes, visitor_entries
 from sosforge.recipe import RecipeError
 
@@ -38,7 +39,15 @@ def test_entries_parse_and_validate():
     for bad in ("- Website: a thing", "- New dataset:", "- New dataset no colon", "A paragraph."):
         with pytest.raises(RecipeError, match="design/v0/v0.1.0.md"):
             visitor_entries(f"## For visitors\n\n{bad}\n", "design/v0/v0.1.0.md")
-    assert "New dataset" in KINDS and "Updated dataset" in KINDS
+    assert "New dataset" in KINDS and "Updated dataset" in KINDS and "Privacy" in KINDS
+
+
+def test_every_scope_doc_parses():
+    """Checks every scope doc in the repo has a For visitors section What's new can read, so a bad bullet fails here before its version is tagged, as v0.9.5's did only once tagged. Covers visitor_entries over design/v*/v*.md; What's new reading tagged docs is tested by test_changes_come_from_tagged_docs."""
+    docs = sorted(REPO.glob("design/v*/v*.md"))
+    assert len(docs) >= 40
+    for doc in docs:
+        visitor_entries(doc.read_text(), str(doc.relative_to(REPO)))
 
 
 def git(repo, *args, date=None):
