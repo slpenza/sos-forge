@@ -23,6 +23,7 @@ sos still lunar_phases 180 --preview       # one PNG for a quick look
 sos check where_the_world_plays            # fetch data + run checks, no rendering
 sos build getting_richer --seconds 120     # another length -> dist/getting_richer_120s/
 sos bundle where_the_world_plays           # zip every built folder, length and browser preview for a Release
+sos recredit cities_growing dist/cities_growing_*.zip --out recredited   # new credits into built zips, no rendering
 sos site --dist dist --serve               # gallery + simulator + help at http://localhost:8040/
 ```
 

@@ -31,8 +31,9 @@ UCDB = Asset("ghsl_ucdb_mtuc_r2024a",
              "76eddb0e609a2a6c9d9266d62ddab5f5f1f0b457c68291ea9755b1e06855f32f")
 TABLE = "GHSL_UCDB_MTUC_GLOBE_R2024"
 GPKG = "GHS_UCDB_MTUC_GLOBE_R2024A.gpkg"
-ATTRIBUTION = ("GHSL Urban Centre Database R2024A, European Commission Joint Research Centre, "
-               "doi:10.2905/1a338be6-7eaf-480c-9664-3a8ade88cbcd (CC BY 4.0)")
+# The JRC data catalogue's "How to cite" for each dataset, shortened to its first author (checked 29 Nov 2026).
+ATTRIBUTION = ("Mari Rivero et al. (2024), GHS-UCDB R2024A – GHS Urban Centre Database 2025, European Commission Joint "
+               "Research Centre, doi:10.2905/JRC.05RDPR0, doi:10.2905/1a338be6-7eaf-480c-9664-3a8ade88cbcd (CC BY 4.0)")
 R_MOLLWEIDE = 6378137.0
 ENVELOPE_DOUBLES = {0: 0, 1: 4, 2: 6, 3: 6, 4: 8}
 
@@ -101,7 +102,8 @@ POP_2025 = Asset("ghsl_pop_e2025_r2023a_30ss",
                  "V1-0/GHS_POP_E2025_GLOBE_R2023A_4326_30ss_V1_0.zip", "GHS_POP_E2025_GLOBE_R2023A_4326_30ss_V1_0.zip",
                  483694490, "cec59a706722493bc670bb53503ce4a2f9b9850aab76dbf9f21fb94746d01195")
 POP_TIF = "GHS_POP_E2025_GLOBE_R2023A_4326_30ss_V1_0.tif"
-POP_ATTRIBUTION = ("GHS-POP R2023A, 2025 estimate, European Commission Joint Research Centre, "
+POP_ATTRIBUTION = ("Schiavina, Freire, Carioli and MacManus (2026), GHS-POP R2023A – GHS population grid multitemporal "
+                   "(1975–2030), its 2025 estimate, European Commission Joint Research Centre, doi:10.2905/JRC.CXKEDRR, "
                    "doi:10.2905/2FF68A52-5B5B-4A22-8F40-C41DA8332CFE (CC BY 4.0)")
 EARTH_RADIUS_KM = 6371.0088
 

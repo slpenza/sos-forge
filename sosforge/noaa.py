@@ -27,7 +27,8 @@ TERMS = (
     ("Global Imagery Browse Services", "NASA background imagery, via GIBS", "not copyrighted; NASA asks to be credited"),
     ("Scientific Visualization Studio", "NASA Scientific Visualization Studio imagery", "not copyrighted; NASA asks to be credited"),
     ("OpenStreetMap", "OpenStreetMap data",
-     "ODbL 1.0; the image is a Produced Work and keeps the credit \"© OpenStreetMap contributors\""),
+     "ODbL 1.0; the image is a Produced Work and keeps the credit \"© OpenStreetMap contributors\" with "
+     "openstreetmap.org/copyright"),
     ("Natural Earth", "Natural Earth country shapes", "public domain"),
     ("Our World in Data", "Our World in Data", "CC BY 4.0; the data it republishes keeps its original source's terms, "
                                           "and both are cited"),
@@ -40,7 +41,8 @@ TERMS = (
     ("U.S. Geological Survey", "USGS earthquake feed", "a US Government work, in the public domain; credit the USGS"),
     ("NOAA Space Weather Prediction Center", "NOAA SWPC OVATION forecast",
      "a US Government work, in the public domain; credit NOAA SWPC"),
-    ("FIRMS", "NASA FIRMS active fires", "NASA data, free and open; acknowledge FIRMS and NASA's ESDIS, with a link"),
+    ("FIRMS", "NASA FIRMS active fires", "NASA data, free and open; acknowledge FIRMS, NASA's LANCE and ESDIS, with "
+                                         "links"),
 )
 
 

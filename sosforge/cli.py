@@ -131,6 +131,21 @@ def cmd_bundle(args) -> int:
     return 0
 
 
+def cmd_recredit(args) -> int:
+    """Rewrite the credits in a dataset's built zips to what the code and its recipe give now, into --out, printing each credit that changes and each zip's changed files. Tested by test_recredit.py::test_recredit_command_prints_what_changed."""
+    from .recipe import load_recipe
+    from .recredit import recredit
+    old, new, changed = recredit(load_recipe(args.slug), [Path(z) for z in args.zips], Path(args.out))
+    for o, n in zip(old, new):
+        if o != n:
+            print(f"credit: {o}\n     -> {n}")
+    if len(old) != len(new) or old == new:
+        print("credits unchanged" if old == new else f"credits: {len(old)} -> {len(new)} lines")
+    for name, n in changed.items():
+        print(f"{name}: {n} file{'' if n == 1 else 's'} changed")
+    return 0
+
+
 def site_argv(args, out: Path) -> list[str]:
     """Return the `sos site` command line that builds what args describe into out without serving, for the preview's rebuilds: the same settings, dataset folder, Ask & Answer choice and changes. Tested by test_cli.py::test_site_argv_rebuilds_every_option, which sets each of the site command's options."""
     argv = [sys.executable, "-m", "sosforge.cli", *(["-v"] if args.verbose else []), "site",
@@ -240,6 +255,11 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("slug")
     p.add_argument("--dist", default="dist")
     p.set_defaults(fn=cmd_bundle)
+    p = sub.add_parser("recredit", help="rewrite the credits in a dataset's built zips without rendering")
+    p.add_argument("slug", help="the recipe whose credits the zips should carry")
+    p.add_argument("zips", nargs="+", help="that dataset's zips, every length and style")
+    p.add_argument("--out", required=True, help="the folder to write the recredited zips to, under the same names")
+    p.set_defaults(fn=cmd_recredit)
     # The live site's settings (site.toml) live in its deployment's private repo, sos-site (design/v0/v0.9.0.md), so
     # site, upload-help and admin read ./site.toml: run them from that repo.
     p = sub.add_parser("site", help="build the sos.stevenpenza.com site (gallery, simulator, help, Ask)")

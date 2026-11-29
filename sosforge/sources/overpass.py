@@ -21,7 +21,8 @@ from .base import PointTable, digest_bytes
 LOG = logging.getLogger("sosforge.overpass")
 DEFAULT_ENDPOINT = "https://overpass-api.de/api/interpreter"
 HEADER = "@lat\t@lon\t@id\t@type"
-ATTRIBUTION = "© OpenStreetMap contributors (ODbL), via the Overpass API"
+# OSM's attribution guideline: credits or a description must print openstreetmap.org/copyright (checked 29 Nov 2026).
+ATTRIBUTION = "© OpenStreetMap contributors (ODbL, openstreetmap.org/copyright), via the Overpass API"
 
 
 def build_query(statement: str, timeout_s: int) -> str:

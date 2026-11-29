@@ -23,8 +23,11 @@ SATELLITES = {"noaa-20": ("noaa-20-viirs-c2", "J1_VIIRS_C2"), "noaa-21": ("noaa-
 PERIODS = {"24h": 24, "48h": 48, "7d": 168}   # hours; the files reach further back, so they are cut to this
 CONFIDENCE = {"l": 0, "low": 0, "n": 1, "nominal": 1, "h": 2, "high": 2}
 # FIRMS asks for its name, ESDIS and a link (www.earthdata.nasa.gov/data/tools/firms, "Acknowledgments").
+# FIRMS's acknowledgement names LANCE and ESDIS, with links (checked 29 Nov 2026).
 ATTRIBUTION = ("NASA Fire Information for Resource Management System (FIRMS, https://www.earthdata.nasa.gov/data/tools/firms), "
-               "part of NASA's Earth Science Data and Information System (ESDIS): VIIRS 375 m active fires")
+               "part of NASA's Land, Atmosphere Near real-time Capability for Earth observations (LANCE, "
+               "https://earthdata.nasa.gov/lance) and Earth Science Data and Information System (ESDIS): VIIRS 375 m "
+               "active fires")
 
 
 def firms_url(satellite: str, period: str) -> str:
