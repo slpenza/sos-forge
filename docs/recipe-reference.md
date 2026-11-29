@@ -194,7 +194,7 @@ that share a code, such as a country and its territories, share its value.
 | `swpc_aurora` | `max_age_minutes` | NOAA's OVATION aurora forecast: a 1° grid of the 0–100 % chance of aurora overhead. Cached 30 minutes. For `grid` layers |
 | `natural_earth` | `scale` (`50m` or `110m`) | Country shapes keyed by ISO 3166 alpha-3 code. For `regions` layers |
 | `geojson_regions` | `path`, `code`, `name`, `attribution`, `license` | Your own polygons. For `regions` layers |
-| `owid` | `slug`, `column`, `max_age_days` | Any Our World in Data chart, named as in its URL (`ourworldindata.org/grapher/<slug>`), with its citation. For `regions` data |
+| `owid` | `slug`, `column`, `max_age_days`, `citation` | Any Our World in Data chart, named as in its URL (`ourworldindata.org/grapher/<slug>`), with its citation. `citation` replaces the chart's when the recipe's years use only some of its sources. For `regions` data |
 | `table` | `path`, `code`, `year`, `value`, `attribution`, `license` | Your own CSV of codes, years and values. For `regions` data |
 
 ## Custom code: `recipe.py`

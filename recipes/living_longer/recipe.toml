@@ -1,6 +1,10 @@
-# Living Longer: how many years a newborn could expect to live in every country, 1950 to 2023, from Our World in Data
-# (UN World Population Prospects and others, CC BY 4.0). It starts in 1950, the first year every country has an
-# estimate; grey means none. Borders are today's (Natural Earth), so early years show modern countries.
+# Living Longer: how many years a newborn could expect to live in every country, 1950 to 2023, from Our World in Data.
+# It starts in 1950, the first year every country has an estimate; grey means none. Borders are today's (Natural
+# Earth), so early years show modern countries.
+#
+# From 1950 OWID's chart is UN World Population Prospects for every country (CC BY 3.0 IGO; OWID's processing is
+# CC BY 4.0), so the credit cites only that. OWID's own citation also names Riley, Zijdeman et al. and the HMD, which
+# it uses before 1950 only. Checked 29 November 2026 against the chart's processing note.
 
 [dataset]
 name = "Living Longer"
@@ -28,7 +32,7 @@ saturation = 0.3
 [[layers]]
 type = "regions"
 regions = { type = "natural_earth" }
-data = { type = "owid", slug = "life-expectancy" }
+data = { type = "owid", slug = "life-expectancy", citation = "UN WPP (2024) – with major processing by Our World in Data" }
 min = 25
 max = 85
 colormap = "sea"

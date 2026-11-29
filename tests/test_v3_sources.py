@@ -72,13 +72,16 @@ def test_natural_earth_and_geojson_regions(tmp_path, monkeypatch):
 
 
 def test_owid_and_table_sources(tmp_path, monkeypatch):
-    """Checks the OWID chart's value column is found past annotations, its citation is credited, and a plain CSV table loads with renamed columns. Covers owid, table and table_from_csv with stubbed HTTP; the live OWID API is exercised by builds."""
+    """Checks the OWID chart's value column is found past annotations, its citation is credited unless the recipe gives its own, and a plain CSV table loads with renamed columns. Covers owid, table and table_from_csv with stubbed HTTP; the live OWID API is exercised by builds."""
     csv_text = "entity,code,year,gdp_per_capita,gdp_per_capita__annotations\nAlpha,AAA,1900,1000,\nWorld,,1900,900,\nAlpha,AAA,2000,8000,x\n"
     meta = {"columns": {"gdp": {"citationShort": "Bolt and van Zanden – Maddison Project Database 2023", "unit": "international-$"}}}
     monkeypatch.setattr(regions, "http_request", lambda url, **kw: (json.dumps(meta) if "metadata" in url else csv_text).encode())
     t = load_source({"type": "owid", "slug": "gdp-per-capita-maddison-project-database"}, ctx_for(tmp_path))
     assert t.columns["code"].tolist() == ["AAA", "AAA"] and t.columns["value"].tolist() == [1000.0, 8000.0]
     assert "Maddison" in t.attribution and "CC BY 4.0" in t.attribution and t.columns["unit"][0] == "international-$"
+    own = load_source({"type": "owid", "slug": "gdp-per-capita-maddison-project-database", "citation": "Bolt (2023)"},
+                      ctx_for(tmp_path))
+    assert own.attribution == f"Bolt (2023); {regions.OWID_CREDIT}"
     with pytest.raises(RecipeError, match="slug"):
         load_source({"type": "owid"}, ctx_for(tmp_path))
     ctx = ctx_for(tmp_path / "t", {"d.csv": "iso,yr,v\nAAA,2000,5\nBBB,2001,7\n", "bad.csv": "iso,yr,v\nAAA,2000,x\n"})

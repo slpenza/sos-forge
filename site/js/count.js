@@ -1,9 +1,9 @@
 // The site's counts (design/v0/v0.9.5.md): one hit per page view, naming the page's path and the page it came from,
 // and one per click on a dataset's Download, naming the dataset and its version. The deployment's counter files them
 // with stevenpenza.com's shared visits module: daily totals, and each browser once a day as a unique visitor by a
-// salted hash it keeps under two days. Every browser is counted the same way, whatever Do Not Track or Global Privacy
-// Control says, since nothing here follows anyone. The page sets no cookie and stores nothing. The request goes to the
-// page's own origin, so the owner's spz_owner cookie, if this browser has one, goes with it and the owner isn't
+// salted hash it keeps under two days. Every browser is counted the same way, whatever Global Privacy Control says,
+// since nothing here follows anyone. The page sets no cookie and stores nothing. The request goes to the page's own
+// origin, so the owner's spz_owner cookie, if this browser has one, goes with it and the owner isn't
 // counted. Nothing is sent when the build hasn't turned counting on (config.json's count). viewHit is pure and tested
 // by count.test.mjs; the sending is tested in the browser.
 

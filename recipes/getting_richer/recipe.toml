@@ -1,6 +1,10 @@
 # Getting Richer: average income per person in every country, 1820-2022, from the Maddison Project via Our World in
 # Data, on a log colour scale so a doubling looks the same anywhere. Grey means no estimate that year. Borders are
 # today's (Natural Earth), so early years show modern countries.
+#
+# The Maddison Project Database is CC BY 4.0, and asks that a graphical display cite all its original papers, which
+# the database's source sheet lists. The credit cites the database's paper and links that sheet, as OWID's citation
+# does. Checked 29 November 2026 against the database's release page.
 
 [dataset]
 name = "Getting Richer"
@@ -28,7 +32,7 @@ saturation = 0.3
 [[layers]]
 type = "regions"
 regions = { type = "natural_earth" }
-data = { type = "owid", slug = "gdp-per-capita-maddison-project-database" }
+data = { type = "owid", slug = "gdp-per-capita-maddison-project-database", citation = "Bolt and van Zanden (2024), Maddison Project Database 2023, doi:10.1111/joes.12618, and the original papers its source sheet lists, doi:10.34894/INZBF2 – with minor processing by Our World in Data" }
 scale = "log"
 min = 500
 max = 60000

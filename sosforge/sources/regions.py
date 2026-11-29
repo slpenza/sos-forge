@@ -90,8 +90,8 @@ def table_from_csv(text: str, code: str, year: str, value: str) -> dict[str, np.
 
 @register_source("owid")
 def owid(opts: dict, ctx) -> DataTable:
-    """Fetch an Our World in Data chart's full CSV and citation by slug (cached 30 days) as code, year and value. Tested by test_v3_sources.py::test_owid_and_table_sources with stubbed HTTP."""
-    check_keys("source owid", opts, {"slug", "column", "max_age_days"})
+    """Fetch an Our World in Data chart's full CSV and citation by slug (cached 30 days) as code, year and value, with the recipe's own citation in place of the chart's when it gives one, for a span that uses only some of the chart's sources. Tested by test_v3_sources.py::test_owid_and_table_sources with stubbed HTTP."""
+    check_keys("source owid", opts, {"slug", "column", "max_age_days", "citation"})
     if "slug" not in opts:
         raise RecipeError('owid source needs slug = "<chart name from ourworldindata.org/grapher/...>"')
     slug, age = opts["slug"], float(opts.get("max_age_days", 30))
@@ -106,7 +106,7 @@ def owid(opts: dict, ctx) -> DataTable:
         raise RecipeError(f"no value column in OWID chart {slug!r} (columns: {', '.join(header)})")
     meta = json.loads(meta_raw)
     col = next(iter(meta.get("columns", {}).values()), {})
-    cite = col.get("citationShort") or meta.get("chart", {}).get("citation") or "Our World in Data"
+    cite = opts.get("citation") or col.get("citationShort") or meta.get("chart", {}).get("citation") or "Our World in Data"
     cols = table_from_csv(data, "code", "year", value)
     unit = col.get("unit") or ""
     return DataTable({**cols, "unit": np.array([unit], dtype=object)},

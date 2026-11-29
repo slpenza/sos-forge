@@ -21,7 +21,8 @@ SUGGESTIONS = "@suggestions"                    # file_mail's key for them; "@" 
 CATALOG_PREFIX = "https://sos.noaa.gov/"
 FILL = re.compile(r"\[\[[^\]]*\]\]")
 # Each source's terms of use, matched by a phrase its credit line always carries, in the words docs/data-sources.md
-# checked them in. A credit that matches none gets a [[...]] line, so a new source's terms are written before a send.
+# checked them in. A credit naming two sources, such as OWID's republished data, gets both; one that matches none gets
+# a [[...]] line, so a new source's terms are written before a send.
 TERMS = (
     ("Global Imagery Browse Services", "NASA background imagery, via GIBS", "not copyrighted; NASA asks to be credited"),
     ("Scientific Visualization Studio", "NASA Scientific Visualization Studio imagery", "not copyrighted; NASA asks to be credited"),
@@ -30,6 +31,10 @@ TERMS = (
     ("Natural Earth", "Natural Earth country shapes", "public domain"),
     ("Our World in Data", "Our World in Data", "CC BY 4.0; the data it republishes keeps its original source's terms, "
                                           "and both are cited"),
+    ("Maddison Project", "Maddison Project Database", "CC BY 4.0; shown in graphical form it asks for its original "
+                                                       "papers to be cited, which its source sheet lists, "
+                                                       "doi:10.34894/INZBF2"),
+    ("UN WPP", "UN World Population Prospects", "CC BY 3.0 IGO; credit the UN Population Division"),
     ("European Commission Joint Research Centre", "GHSL data, European Commission Joint Research Centre",
      "CC BY 4.0, © European Union; cite the dataset and its DOI"),
     ("U.S. Geological Survey", "USGS earthquake feed", "a US Government work, in the public domain; credit the USGS"),
@@ -86,12 +91,11 @@ def format_of(d: dict) -> str:
 
 
 def terms(credits: list[str]) -> list[str]:
-    """Return one line per source in a dataset's credits giving its terms of use, each source once, with a [[...]] line for each credit no known source matches, or one when there are no credits. Tested by test_noaa.py::test_draft_states_each_sources_terms and test_every_bundled_source_has_terms."""
+    """Return one line per source in a dataset's credits giving its terms of use, each source once and every source a credit names, with a [[...]] line for each credit no known source matches, or one when there are no credits. Tested by test_noaa.py::test_draft_states_each_sources_terms and test_every_bundled_source_has_terms."""
     out: list[str] = []
     for c in credits:
-        line = next((f"{name}: {t}." for key, name, t in TERMS if key in c), f"[[Terms of use for: {c}]]")
-        if line not in out:
-            out.append(line)
+        lines = [f"{name}: {t}." for key, name, t in TERMS if key in c] or [f"[[Terms of use for: {c}]]"]
+        out += [x for x in lines if x not in out]
     return out or ["[[Terms of use for this dataset's data]]"]
 
 

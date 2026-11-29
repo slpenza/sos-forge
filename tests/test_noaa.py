@@ -88,14 +88,25 @@ def test_description_gives_the_pace():
 
 
 def test_draft_states_each_sources_terms():
-    """Checks the draft's Licences section gives each source's terms once, even when two credits share a source, and nothing else, and that a credit no known source matches, or a dataset without credits, leaves a [[...]] line that holds the send. Covers terms and its place in draft; whether the terms are still current is not tested (docs/data-sources.md records when they were checked)."""
+    """Checks the draft's Licences section gives each source's terms once, even when two credits share a source, and nothing else, that a credit naming OWID and the UN or Maddison data it republishes gets both, and that a credit no known source matches, or a dataset without credits, leaves a [[...]] line that holds the send. Covers terms and its place in draft; whether the terms are still current is not tested (docs/data-sources.md records when they were checked)."""
     body = noaa.draft(MOVIE, "https://sos.example.org", SENDER)["body"]
     assert body.split("\nLicences\n")[1].split("\n\n")[0].splitlines() == [
         "- NASA background imagery, via GIBS: not copyrighted; NASA asks to be credited.",
         "- Our World in Data: CC BY 4.0; the data it republishes keeps its original source's terms, and both are cited.",
+        "- Maddison Project Database: CC BY 4.0; shown in graphical form it asks for its original papers to be cited, "
+        "which its source sheet lists, doi:10.34894/INZBF2.",
     ]
     gibs = ", via NASA Global Imagery Browse Services (GIBS), part of NASA's ESDIS"
     assert len(noaa.terms([f"NASA Blue Marble{gibs}", f"NASA Black Marble{gibs}"])) == 1
+    owid = "- Our World in Data: CC BY 4.0; the data it republishes keeps its original source's terms, and both are cited."
+    un = "UN World Population Prospects: CC BY 3.0 IGO; credit the UN Population Division."
+    for living in ("Riley (2005); Zijdeman et al. (2015); HMD (2025); UN WPP (2024) – with major processing by Our "
+                   "World in Data; Our World in Data (CC BY 4.0)",   # the zips published in data-2026-11
+                   "UN WPP (2024) – with major processing by Our World in Data; Our World in Data (CC BY 4.0)"):
+        assert noaa.terms([living]) == [owid[2:], un]
+    maddison = noaa.terms(["Bolt and van Zanden – Maddison Project Database 2023 – with minor processing by Our World "
+                           "in Data; Our World in Data (CC BY 4.0)"])   # Getting Richer's published credit
+    assert maddison[0] == owid[2:] and maddison[1].startswith("Maddison Project Database: CC BY 4.0; ") and len(maddison) == 2
     odd = noaa.draft({**MOVIE, "credits": [*MOVIE["credits"], "A Local Survey"]}, "https://sos.example.org", SENDER)
     assert "[[Terms of use for: A Local Survey]]" in noaa.unfilled(odd["body"])
     assert noaa.terms([]) == ["[[Terms of use for this dataset's data]]"]
