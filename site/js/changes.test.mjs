@@ -13,7 +13,7 @@ test('dates read as the site writes them, and anything else is left alone', () =
 
 test('the latest lines come newest version first, in each version\'s order, up to n', () => {
   const versions = [
-    { version: 'v0.4.8', date: '2026-11-24', notes: 'n8', entries: [{ kind: 'Updated dataset', text: 'a' }, { kind: 'sos-forge', text: 'b' }] },
+    { version: 'v0.4.8', date: '2026-11-24', notes: 'n8', entries: [{ kind: 'Updated dataset', text: 'a' }, { kind: 'Gallery', text: 'b' }] },
     { version: 'v0.4.7', date: '2026-11-24', notes: 'n7', entries: [{ kind: 'Simulator', text: 'c' }] },
     { version: 'v0.4.6', date: '2026-11-23', notes: 'n6', entries: [{ kind: 'New dataset', text: 'd' }] },
   ];

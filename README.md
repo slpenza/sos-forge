@@ -157,9 +157,11 @@ python tools/smoke.py https://sos.stevenpenza.com   # the live site: clean pages
   and how it was tested. The doc is committed with its code and bumped by hand in `pyproject.toml` and
   `sosforge/meta.py`. The pre-commit hook refuses code without a scope doc.
 - **What's new** on the site lists each released version's `## For visitors` section: bullets of the form
-  `- <Kind>: <what a visitor would notice>`, where Kind is New dataset, Updated dataset, Gallery, Simulator, Help or
-  sos-forge. Leave the section out of a version visitors wouldn't notice, and leave formatting out: text sizes,
-  spacing, colours and widths. A version shows once its tag exists, dated by the tag.
+  `- <Kind>: <what a visitor would notice>`, where Kind is New dataset, Updated dataset, Gallery, Simulator or Privacy.
+  It is public and nothing filters it, so write only high-level changes a visitor sees on the site or the sphere.
+  Leave out sos-forge's own features, private tools, Help, README, credit and docs wording, and formatting: text
+  sizes, spacing, colours and widths. Leave the section out when nothing is left. A version shows once its tag
+  exists, dated by the tag.
 - Pushes to `main` only run tests (`.github/workflows/test.yml`).
 - **Only a pushed tag releases**:
   ```bash

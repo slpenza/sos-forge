@@ -12,8 +12,9 @@ from pathlib import Path
 
 from .recipe import RecipeError
 
-# New and revised datasets, then what the site and the tool do, and what the site counts or keeps (design/v0/v0.9.6.md).
-KINDS = ("New dataset", "Updated dataset", "Gallery", "Simulator", "Help", "sos-forge", "Privacy")
+# New and revised datasets, then the gallery and simulator, and what the site counts or keeps (design/v0/v0.9.6.md).
+# No sos-forge or Help: What's new is only the high-level changes a visitor sees (design/v0/v0.9.19.md).
+KINDS = ("New dataset", "Updated dataset", "Gallery", "Simulator", "Privacy")
 SECTION = re.compile(r"(?ms)^## For visitors[ \t]*\n(.*?)(?=^## |\Z)")
 TAG = re.compile(r"v(\d+)\.(\d+)\.(\d+)")
 

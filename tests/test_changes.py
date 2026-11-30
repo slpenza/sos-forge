@@ -36,10 +36,10 @@ def test_entries_parse_and_validate():
                                     {"kind": "Simulator", "text": "labels sit on the sphere."}]
     assert visitor_entries(DOC.replace("## For visitors", "## For readers")) == []
     assert visitor_entries("# v0.1.0\n\n## For visitors\n") == []
-    for bad in ("- Website: a thing", "- New dataset:", "- New dataset no colon", "A paragraph."):
+    for bad in ("- Website: a thing", "- sos-forge: a recipe key", "- Help: a docs page", "- New dataset:", "- New dataset no colon", "A paragraph."):
         with pytest.raises(RecipeError, match="design/v0/v0.1.0.md"):
             visitor_entries(f"## For visitors\n\n{bad}\n", "design/v0/v0.1.0.md")
-    assert "New dataset" in KINDS and "Updated dataset" in KINDS and "Privacy" in KINDS
+    assert "New dataset" in KINDS and "Updated dataset" in KINDS and "Privacy" in KINDS and not {"sos-forge", "Help"} & set(KINDS)
 
 
 def test_every_scope_doc_parses():
