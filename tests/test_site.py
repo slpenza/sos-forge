@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import re
 import json
 import functools
 import http.server
@@ -350,7 +351,7 @@ def test_upload_help_uses_the_pinned_corpus(tmp_path, monkeypatch):
 
 
 def test_build_site_end_to_end(tmp_path):
-    """Checks the site assembles static pages without test or fragment files, one dataset with its preview, the help from the pinned release's corpus.py with the [help] frame (layout and ask included) added only in its copy of the project and site.toml's Ask base passed, the panel files from that release, config.json, no Ask page, and Help links pointing at the docs on GitHub in a build with an empty Ask base. Covers build_site, fetch_ask, build_help and point_help_at_docs with a stand-in API; this test is not itself tested."""
+    """Checks the site assembles static pages, each with the one footer, without test or fragment files, one dataset with its preview, the help from the pinned release's corpus.py with the [help] frame (layout and ask included) added only in its copy of the project and site.toml's Ask base passed, the panel files from that release, config.json, no Ask page, and Help links pointing at the docs on GitHub in a build with an empty Ask base. Covers build_site, add_footer, fetch_ask, build_help and point_help_at_docs with a stand-in API; this test is not itself tested."""
     dist = tmp_path / "dist"
     make_dataset(dist / "tiny_h264", name="Tiny (H.264)")
     base, lock, server = stand_in_api(tmp_path / "api")
@@ -383,6 +384,7 @@ def test_build_site_end_to_end(tmp_path):
     assert all((out / "ask" / f).read_text() == f"/* {f} v9.9.9 */" for f in site.PANEL_FILES)
     for page in ("index.html", "simulator.html", "404.html", "js/globe.js", "js/ask.js", "css/site.css"):
         assert (out / page).exists(), page
+    assert all(f.read_text().count("<footer") == 1 for f in out.glob("*.html")) and not (out / "footer.html").exists()
     assert not list(out.rglob("*.test.mjs")) and not (out / "help-head.html").exists() and not (out / "site.toml").exists()
     assert not (out / "ask.html").exists() and not any('ask.html' in f.read_text() for f in out.glob("*.html"))
     bare = site.build_site(cfg, tmp_path / "bare", dist=dist, ask_base="")
@@ -400,3 +402,31 @@ def test_build_site_end_to_end(tmp_path):
     cfg.write_text(cfg.read_text().replace('topics=["docs/getting-started.md"]', 'topics=["docs/nope.md"]'))
     with pytest.raises(RecipeError, match="nope.md"):
         site.load_config(cfg)
+
+
+def test_every_page_gets_the_one_footer(tmp_path):
+    """Checks every page in the site folder gets site/footer.html once, just before </body>, the simulator and 404 included, and that a page with its own footer is refused. Covers add_footer over the real pages; the footer's wording is not tested."""
+    out = tmp_path / "out"
+    out.mkdir()
+    for page in (site.REPO_ROOT / "site").glob("*.html"):
+        if not page.name.endswith(site.STATIC_SKIP):
+            (out / page.name).write_text(page.read_text())
+    assert site.add_footer(out) == 5
+    footer = site.FOOTER.read_text()
+    for page in ("index.html", "simulator.html", "changes.html", "suggest.html", "404.html"):
+        text = (out / page).read_text()
+        assert text.count("<footer") == 1 and text.endswith(footer + "</body>\n</html>\n"), page
+    own = tmp_path / "own"
+    own.mkdir()
+    (own / "x.html").write_text('<body><footer class="foot">mine</footer></body>\n')
+    with pytest.raises(RecipeError, match="x.html"):
+        site.add_footer(own)
+
+
+def test_headers_link_datasets_help_and_whats_new():
+    """Checks the header of every page with one, and Help's bar, links Datasets, Help and What's new in that order and neither the simulator nor Suggest. Covers the pages as written in site/; the GitHub link the site's pages add after them is not checked."""
+    pages = ("index.html", "changes.html", "simulator.html", "suggest.html", "help-bar.html")
+    for name in pages:
+        nav = re.search(r"(?s)<nav[^>]*>(.*?)</nav>", (site.REPO_ROOT / "site" / name).read_text()).group(1)
+        links = re.findall(r">([^<]+)</a>", nav)
+        assert links[:3] == ["Datasets", "Help", "What's new"] and not {"Simulator", "Suggest"} & set(links), name

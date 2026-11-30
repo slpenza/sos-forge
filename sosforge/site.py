@@ -31,7 +31,8 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 SITE_KEYS = {"domain", "repo", "ask_base", "ask_projects", "preview_width", "count"}
 DATASET_KEYS = {"slug", "release", "preview", "downloads", "dist", "dates", "lengths", "per", "label_style", "sources",
                 "noaa_catalog"}
-STATIC_SKIP = (".test.mjs", "help-head.html", "help-bar.html", "site.toml", "csp.mjs")
+STATIC_SKIP = (".test.mjs", "help-head.html", "help-bar.html", "footer.html", "site.toml", "csp.mjs")
+FOOTER = REPO_ROOT / "site" / "footer.html"   # the one footer every page gets (design/v0/v0.9.20.md)
 PANEL_FILES = ("ask-client.js", "ask-panel.js", "ask-panel.css")
 ASK_LOCK = Path(__file__).resolve().parents[1] / "ask.lock.json"   # the pinned Ask & Answer release (design/v0/v0.4.2.md)
 HELP_KEYS = {"bar", "title", "groups", "landing", "layout", "ask"}
@@ -491,6 +492,19 @@ def build_help(corpus: Path, out: Path, frame: dict, ask_base: str, key: str = "
 HELP_HREF = re.compile(r'href="/?help/"')
 
 
+def add_footer(out: Path) -> int:
+    """Put site/footer.html before </body> on every page in out, refusing a page that has a footer of its own, and return how many pages got it. Tested by test_site.py::test_every_page_gets_the_one_footer and test_build_site_end_to_end."""
+    footer = FOOTER.read_text()
+    pages = sorted(out.glob("*.html"))
+    for page in pages:
+        text = page.read_text()
+        if "<footer" in text or text.count("</body>") != 1:
+            raise RecipeError(f"site/{page.name} must have one </body> and no footer of its own: every page gets "
+                              "site/footer.html")
+        page.write_text(text.replace("</body>", footer + "</body>"))
+    return len(pages)
+
+
 def point_help_at_docs(out: Path, repo: str) -> int:
     """Rewrite the site's links to /help/ to the docs on GitHub when the build has no help pages (no Ask & Answer base), returning how many links changed. Tested by test_site.py::test_build_site_end_to_end's build without an Ask & Answer base."""
     url = f"https://github.com/{repo}/blob/main/docs/getting-started.md"
@@ -525,6 +539,7 @@ def build_site(config_path: Path, out: Path, *, dist: Path | None = None, ask_ba
     if out.exists():
         shutil.rmtree(out)
     shutil.copytree(REPO_ROOT / "site", out, ignore=lambda d, names: [n for n in names if n.endswith(STATIC_SKIP)])
+    add_footer(out)
     ffmpeg = find_ffmpeg()
     work = cache_root() / "site-work"
     entries = []

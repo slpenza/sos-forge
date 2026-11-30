@@ -348,7 +348,7 @@ def test_simulator_labels_on_the_sphere(browser, origin):
 
 
 def test_simulator_switches_versions(browser, origin):
-    """Checks the simulator opens the version a card link names, shows the same Length and Text selects, and switching plays that version's preview and labels from the same place, with labels on for the SOS-labels version, recording it in the address, where the default, SOS labels, needs no text=; a dataset without versions hides the selects. Covers simulator.js playVersion and loadGallery with versions.js in a real browser; this test is not itself tested."""
+    """Checks the simulator opens the version a card link names, shows the same Length and Text selects, and switching plays that version's preview and labels from the same place, with labels on for the SOS-labels version, recording it in the address, where the default, SOS labels, needs no text=; a dataset without versions hides the selects, and a still image, which has no labels, shows the Labels button dimmed and off. Covers simulator.js playVersion and loadGallery with versions.js in a real browser; this test is not itself tested."""
     page, problems = open_page(browser, origin, "/simulator.html?d=tiny&s=3&text=painted")
     toggle = page.locator("#labels-toggle")
     page.wait_for_function("() => !document.getElementById('labels-toggle').disabled", timeout=15000)
@@ -368,6 +368,10 @@ def test_simulator_switches_versions(browser, origin):
     page.locator("#dataset").select_option("second")
     page.wait_for_function("() => location.search === '?d=second'")
     assert page.locator("#versions").is_hidden()
+    page.locator("#dataset").select_option("still")      # a still image has no labels, as on a sphere
+    page.wait_for_function("() => document.getElementById('labels-toggle').disabled", timeout=15000)
+    assert toggle.get_attribute("aria-pressed") == "false"
+    assert float(toggle.evaluate("b => getComputedStyle(b).opacity")) < 1, "a Labels button with nothing to show looks off"
     assert problems == []
 
 
@@ -507,10 +511,10 @@ def test_counts_views_and_downloads(browser, origin):
     tiny.locator(".actions a.btn:not(.primary)").click()
     page.wait_for_timeout(500)
     assert hits[-1] == {"kind": "download", "dataset": "tiny", "version": "labels"}
-    page.locator('nav a[href="simulator.html"]').click()
-    page.wait_for_url("**/simulator.html")
+    page.locator('nav a[href="changes.html"]').click()
+    page.wait_for_url("**/changes.html")
     page.wait_for_timeout(800)
-    assert hits[-1] == {"kind": "view", "path": "/simulator.html", "ref": f"{origin}/"}
+    assert hits[-1] == {"kind": "view", "path": "/changes.html", "ref": f"{origin}/"}
     assert page.context.cookies() == []
     assert problems == []
     page.close()
