@@ -27,7 +27,7 @@ TERMS = (
     ("Global Imagery Browse Services", "NASA background imagery, via GIBS", "not copyrighted; NASA asks to be credited"),
     ("Scientific Visualization Studio", "NASA Scientific Visualization Studio imagery", "not copyrighted; NASA asks to be credited"),
     ("OpenStreetMap", "OpenStreetMap data",
-     "ODbL 1.0; the image is a Produced Work and keeps the credit \"© OpenStreetMap contributors\" with "
+     "ODbL 1.0; the {work} is a Produced Work and keeps the credit \"© OpenStreetMap contributors\" with "
      "openstreetmap.org/copyright"),
     ("Natural Earth", "Natural Earth country shapes", "public domain"),
     ("Our World in Data", "Our World in Data", "CC BY 4.0; the data it republishes keeps its original source's terms, "
@@ -92,11 +92,11 @@ def format_of(d: dict) -> str:
     return f"{size}, MPEG-4 Part 2 at {round(d.get('source_fps', 30))} fps as recommended"
 
 
-def terms(credits: list[str]) -> list[str]:
-    """Return one line per source in a dataset's credits giving its terms of use, each source once and every source a credit names, with a [[...]] line for each credit no known source matches, or one when there are no credits. Tested by test_noaa.py::test_draft_states_each_sources_terms and test_every_bundled_source_has_terms."""
+def terms(credits: list[str], work: str) -> list[str]:
+    """Return one line per source in a dataset's credits giving its terms of use, naming the dataset as `work` ("movie" or "image") where a source's terms do, each source once and every source a credit names, with a [[...]] line for each credit no known source matches, or one when there are no credits. Tested by test_noaa.py::test_draft_states_each_sources_terms and test_every_bundled_source_has_terms."""
     out: list[str] = []
     for c in credits:
-        lines = [f"{name}: {t}." for key, name, t in TERMS if key in c] or [f"[[Terms of use for: {c}]]"]
+        lines = [f"{name}: {t.format(work=work)}." for key, name, t in TERMS if key in c] or [f"[[Terms of use for: {c}]]"]
         out += [x for x in lines if x not in out]
     return out or ["[[Terms of use for this dataset's data]]"]
 
@@ -152,7 +152,7 @@ def draft(d: dict, site_url: str, sender: dict) -> dict:
           if d.get("credits") else []),
         "",
         "Licences",
-        *(f"- {x}" for x in terms(d.get("credits", []))),
+        *(f"- {x}" for x in terms(d.get("credits", []), "image" if d.get("kind") == "texture" else "movie")),
         "",
         f"Files ({format_of(d)}; each zip holds the dataset and its playlist.sos)",
         *files_of(d),

@@ -119,19 +119,29 @@ def test_draft_states_each_sources_terms():
         "which its source sheet lists, doi:10.34894/INZBF2.",
     ]
     gibs = ", via NASA Global Imagery Browse Services (GIBS), part of NASA's ESDIS"
-    assert len(noaa.terms([f"NASA Blue Marble{gibs}", f"NASA Black Marble{gibs}"])) == 1
+    assert len(noaa.terms([f"NASA Blue Marble{gibs}", f"NASA Black Marble{gibs}"], "movie")) == 1
     owid = "- Our World in Data: CC BY 4.0; the data it republishes keeps its original source's terms, and both are cited."
     un = "UN World Population Prospects: CC BY 3.0 IGO; credit the UN Population Division."
     for living in ("Riley (2005); Zijdeman et al. (2015); HMD (2025); UN WPP (2024) – with major processing by Our "
                    "World in Data; Our World in Data (CC BY 4.0)",   # the zips published in data-2026-11
                    "UN WPP (2024) – with major processing by Our World in Data; Our World in Data (CC BY 4.0)"):
-        assert noaa.terms([living]) == [owid[2:], un]
+        assert noaa.terms([living], "movie") == [owid[2:], un]
     maddison = noaa.terms(["Bolt and van Zanden – Maddison Project Database 2023 – with minor processing by Our World "
-                           "in Data; Our World in Data (CC BY 4.0)"])   # Getting Richer's published credit
+                           "in Data; Our World in Data (CC BY 4.0)"], "movie")   # Getting Richer's published credit
     assert maddison[0] == owid[2:] and maddison[1].startswith("Maddison Project Database: CC BY 4.0; ") and len(maddison) == 2
     odd = noaa.draft({**MOVIE, "credits": [*MOVIE["credits"], "A Local Survey"]}, "https://sos.example.org", SENDER)
     assert "[[Terms of use for: A Local Survey]]" in noaa.unfilled(odd["body"])
-    assert noaa.terms([]) == ["[[Terms of use for this dataset's data]]"]
+    assert noaa.terms([], "movie") == ["[[Terms of use for this dataset's data]]"]
+
+
+def test_osm_terms_name_the_work():
+    """Checks the OpenStreetMap terms call a movie's draft a movie and a still's an image, the only terms that name the work, with the credit and its copyright page. Covers terms' `work` and how draft picks it from the dataset's kind; whether NOAA reads it as intended is not tested."""
+    from sosforge.sources import overpass
+    osm = "OpenStreetMap data: ODbL 1.0; the {} is a Produced Work and keeps the credit \"© OpenStreetMap contributors\" with openstreetmap.org/copyright."
+    for d, work in ((MOVIE, "movie"), (STILL, "image")):
+        body = noaa.draft({**d, "credits": [overpass.ATTRIBUTION]}, "https://sos.example.org", SENDER)["body"]
+        assert body.split("\nLicences\n")[1].split("\n\n")[0].splitlines() == [f"- {osm.format(work)}"]
+    assert [t for t in noaa.TERMS if "{" in t[2]] == [t for t in noaa.TERMS if t[0] == "OpenStreetMap"]
 
 
 def test_every_bundled_source_has_terms():
@@ -147,7 +157,7 @@ def test_every_bundled_source_has_terms():
     recipes = Path(__file__).resolve().parents[1] / "recipes"
     credits += [c for p in sorted(recipes.glob("*/recipe.toml"))
                 for c in tomllib.loads(p.read_text()).get("dataset", {}).get("credits", [])]
-    assert len(credits) >= 12 and [t for t in noaa.terms(credits) if t.startswith("[[")] == []
+    assert len(credits) >= 12 and [t for t in noaa.terms(credits, "movie") if t.startswith("[[")] == []
 
 
 def test_message_is_marked_and_threaded():

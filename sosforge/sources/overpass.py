@@ -3,7 +3,7 @@
 The public overpass-api.de instance is meant for light use: queries are cached (default 30 days), sent one at a
 time with a pause, identified by User-Agent, retried with exponential backoff, and requested as compact CSV.
 For heavy use point `endpoint` (or $SOSFORGE_OVERPASS_URL) at your own Overpass instance.
-OSM data is ODbL: rendered images are Produced Works and must credit "© OpenStreetMap contributors".
+OSM data is ODbL: rendered images and movies are Produced Works and must credit "© OpenStreetMap contributors".
 """
 from __future__ import annotations
 

@@ -1,12 +1,13 @@
-"""Rewrite the credits in a dataset's built zips to what the code and its recipe give now, without rendering
-(design/v0/v0.9.14.md). Only each zip's README.md and playlist.sos change; every other file is copied byte for byte,
-with its zip entry's date and attributes, so a credit fix doesn't need hours of re-rendering."""
+"""Rewrite the credits and licence notes in a dataset's built zips to what the code and its recipe give now, without
+rendering (design/v0/v0.9.14.md, v0.9.17.md). Only each zip's README.md and playlist.sos change; every other file is
+copied byte for byte, with its zip entry's date and attributes, so a credit fix doesn't need hours of re-rendering."""
 from __future__ import annotations
 
 import copy
 import zipfile
 from pathlib import Path
 
+from .build import LICENSE_NOTES, license_note
 from .recipe import Recipe, RecipeError
 from .site import readme_lists
 from .sources import aurora, firms, ghsl, overpass, regions, usgs
@@ -22,6 +23,11 @@ CURRENT = (
     ("NOAA Space Weather Prediction Center", lambda r: aurora.ATTRIBUTION),
     (regions.NATURAL_EARTH_CREDIT, lambda r: regions.NATURAL_EARTH_CREDIT),
     (regions.OWID_CREDIT, lambda r: owid_credit(r)),
+)
+# Each licence note's id, matched by the phrase its README line carries before and after v0.9.17 named the work.
+NOTES = (
+    ("Contains CC BY-SA 4.0 data", "CC-BY-SA-4.0"),
+    ("Contains OpenStreetMap data", "ODbL-1.0"),
 )
 
 
@@ -41,46 +47,66 @@ def current_credits(published: list[str], recipe: Recipe) -> list[str]:
     return list(dict.fromkeys(out))
 
 
-def published_credits(zips: list[Path]) -> list[str]:
-    """Return the credit lines every README among a dataset's zips gives, refusing zips whose READMEs disagree or that hold none. Tested by test_recredit.py::test_recredit_rewrites_only_the_credits."""
+def current_licences(published: list[str], recipe: Recipe) -> list[str]:
+    """Return a dataset's licence notes as the code gives them now for the recipe's output, in the published order and each once, keeping any note no licence matches, such as a recipe's own. Tested by test_recredit.py::test_current_licences_name_the_work."""
+    out = []
+    for line in published:
+        now = next((license_note(i, recipe.dataset["output"]) for key, i in NOTES if key in line), None)
+        out.append(now or line)
+    return list(dict.fromkeys(out))
+
+
+def published_lists(zips: list[Path]) -> dict[str, list[str]]:
+    """Return the credit lines and licence notes every README among a dataset's zips gives, as {credits, licences}, refusing zips whose READMEs disagree or that hold none. Tested by test_recredit.py::test_recredit_rewrites_only_the_credits."""
     found = []
     for zp in zips:
         with zipfile.ZipFile(zp) as z:
-            found += [readme_lists(z.read(n).decode())["credits"] for n in z.namelist() if n.endswith("/README.md")]
+            found += [readme_lists(z.read(n).decode()) for n in z.namelist() if n.endswith("/README.md")]
     if not found:
         raise RecipeError("none of these zips holds a README.md to read its credits from")
     if any(f != found[0] for f in found):
-        raise RecipeError("these zips' READMEs give different credits; recredit one dataset's zips at a time")
+        raise RecipeError("these zips' READMEs give different credits or licences; recredit one dataset's zips at a time")
     return found[0]
 
 
-def recredit_zip(src: Path, dst: Path, old: list[str], new: list[str]) -> int:
-    """Write src to dst with its README's credit list and its playlist's Credits sentence changed from old to new, refusing a zip that doesn't carry old exactly once in each, and return how many files changed. Tested by test_recredit.py::test_recredit_rewrites_only_the_credits."""
-    swaps = {"/README.md": ("\n".join(f"- {c}" for c in old), "\n".join(f"- {c}" for c in new)),
-             "/playlist.sos": (f"Credits: {'; '.join(old)}.", f"Credits: {'; '.join(new)}.")}
+def bullets(lines: list[str]) -> str:
+    """Return lines as a README's bullet list, one "- " line each. Tested through test_recredit.py::test_recredit_rewrites_only_the_credits."""
+    return "\n".join(f"- {x}" for x in lines)
+
+
+def recredit_zip(src: Path, dst: Path, old: dict[str, list[str]], new: dict[str, list[str]]) -> int:
+    """Write src to dst with its README's credit list, its README's licence notes when they change, and its playlist's Credits sentence changed from old to new, refusing a zip that doesn't carry each old list exactly once, and return how many files changed. Tested by test_recredit.py::test_recredit_rewrites_only_the_credits."""
+    readme = [(bullets(old["credits"]), bullets(new["credits"]))]
+    if old["licences"] != new["licences"]:
+        readme.append((bullets(old["licences"]), bullets(new["licences"])))
+    swaps = {"/README.md": readme,
+             "/playlist.sos": [(f"Credits: {'; '.join(old['credits'])}.", f"Credits: {'; '.join(new['credits'])}.")]}
     changed = 0
     dst.parent.mkdir(parents=True, exist_ok=True)
     tmp = dst.with_name(dst.name + ".part")
     with zipfile.ZipFile(src) as zin, zipfile.ZipFile(tmp, "w") as zout:
         for info in zin.infolist():
             data = zin.read(info)
-            swap = next((v for k, v in swaps.items() if info.filename.endswith(k)), None)
-            if swap:
-                text = data.decode()
-                if text.count(swap[0]) != 1:
-                    tmp.unlink(missing_ok=True)
-                    raise RecipeError(f"{src.name}: {info.filename} doesn't carry the published credits exactly once")
-                if swap[0] != swap[1]:
-                    data, changed = text.replace(swap[0], swap[1]).encode(), changed + 1
+            pairs = next((v for k, v in swaps.items() if info.filename.endswith(k)), None)
+            if pairs:
+                text = before = data.decode()
+                for a, b in pairs:
+                    if text.count(a) != 1:
+                        tmp.unlink(missing_ok=True)
+                        raise RecipeError(f"{src.name}: {info.filename} doesn't carry the published credits and "
+                                          "licences exactly once")
+                    text = text.replace(a, b)
+                if text != before:
+                    data, changed = text.encode(), changed + 1
             zout.writestr(copy.copy(info), data)
     tmp.replace(dst)
     return changed
 
 
-def recredit(recipe: Recipe, zips: list[Path], out: Path) -> tuple[list[str], list[str], dict[str, int]]:
-    """Recredit one dataset's zips into out under the same names, returning the published credits, the current ones and how many files changed in each zip; out must not be where the zips are. Tested by test_recredit.py::test_recredit_rewrites_only_the_credits."""
+def recredit(recipe: Recipe, zips: list[Path], out: Path) -> tuple[dict, dict, dict[str, int]]:
+    """Recredit one dataset's zips into out under the same names, returning the published {credits, licences}, the current ones and how many files changed in each zip; out must not be where the zips are. Tested by test_recredit.py::test_recredit_rewrites_only_the_credits."""
     if any(z.resolve().parent == out.resolve() for z in zips):
         raise RecipeError("write recredited zips to another folder than the published ones")
-    old = published_credits(zips)
-    new = current_credits(old, recipe)
+    old = published_lists(zips)
+    new = {"credits": current_credits(old["credits"], recipe), "licences": current_licences(old["licences"], recipe)}
     return old, new, {z.name: recredit_zip(z, out / z.name, old, new) for z in zips}

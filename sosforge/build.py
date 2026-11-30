@@ -27,10 +27,16 @@ from .timeline import Timeline
 
 LOG = logging.getLogger("sosforge.build")
 PREVIEW_WIDTH = 1024
+# Each note names the work a recipe outputs, "movie" or "image", where `{work}` stands (design/v0/v0.9.17.md).
 LICENSE_NOTES = {
     "CC-BY-SA-4.0": "Contains CC BY-SA 4.0 data: share this dataset under CC BY-SA 4.0 and keep the credits.",
-    "ODbL-1.0": "Contains OpenStreetMap data (ODbL 1.0): this image is a Produced Work; keep '© OpenStreetMap contributors'.",
+    "ODbL-1.0": "Contains OpenStreetMap data (ODbL 1.0): this {work} is a Produced Work; keep '© OpenStreetMap contributors'.",
 }
+
+
+def license_note(license_id: str, output: str) -> str:
+    """Return a licence's README note naming the work as a movie for a movie recipe and as an image for a texture. Tested by test_build.py::test_licence_note_names_the_work."""
+    return LICENSE_NOTES[license_id].format(work="movie" if output == "movie" else "image")
 
 
 class BuildError(RuntimeError):
@@ -309,11 +315,11 @@ def collect_checks(ctx: BuildContext, layers: list, first: np.ndarray) -> list[C
 
 
 def gather_credits(recipe: Recipe, layers: list) -> tuple[list[str], list[str]]:
-    """Return de-duplicated credit lines and licence notes from the recipe and its layers. Tested by test_build.py::test_texture_build_end_to_end."""
+    """Return de-duplicated credit lines and licence notes from the recipe and its layers, each note naming the recipe's output. Tested by test_build.py::test_texture_build_end_to_end and test_licence_note_names_the_work."""
     credits = list(dict.fromkeys(list(recipe.dataset["credits"]) + [c for l in layers for c in l.credits()]))
     ids = {getattr(l, "meta", {}).get("license") for l in layers if hasattr(l, "meta")}
     notes = [recipe.dataset["license"]] if recipe.dataset["license"] else []
-    notes += [LICENSE_NOTES[i] for i in sorted(i for i in ids if i in LICENSE_NOTES)]
+    notes += [license_note(i, recipe.dataset["output"]) for i in sorted(i for i in ids if i in LICENSE_NOTES)]
     return credits, notes
 
 

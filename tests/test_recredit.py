@@ -1,4 +1,4 @@
-"""Tests for rewriting a built dataset's credits without rendering (design/v0/v0.9.14.md)."""
+"""Tests for rewriting a built dataset's credits and licence notes without rendering (design/v0/v0.9.14.md, v0.9.17.md)."""
 import zipfile
 from types import SimpleNamespace
 
@@ -17,13 +17,15 @@ OLD_FIRMS = ("NASA Fire Information for Resource Management System (FIRMS, https
              "part of NASA's Earth Science Data and Information System (ESDIS): VIIRS 375 m active fires")
 OLD_OWID = ("Riley (2005); Zijdeman et al. (2015); HMD (2025); UN WPP (2024) – with major processing by Our World in Data; "
             "Our World in Data (CC BY 4.0)")
+OLD_NOTE = "Contains OpenStreetMap data (ODbL 1.0): this image is a Produced Work; keep '© OpenStreetMap contributors'."
+NEW_NOTE = "Contains OpenStreetMap data (ODbL 1.0): this movie is a Produced Work; keep '© OpenStreetMap contributors'."
 BASEMAP = "NASA Blue Marble shaded relief and bathymetry, via NASA Global Imagery Browse Services (GIBS), part of NASA's ESDIS"
 
 
-def recipe_with(citation=None):
-    """Return a stand-in recipe whose one regions layer reads an OWID chart, with or without its own citation. Helper; not itself tested."""
+def recipe_with(citation=None, output="movie"):
+    """Return a stand-in movie or texture recipe whose one regions layer reads an OWID chart, with or without its own citation. Helper; not itself tested."""
     data = {"type": "owid", "slug": "life-expectancy", **({"citation": citation} if citation else {})}
-    return SimpleNamespace(layers=[{"type": "basemap"}, {"type": "regions", "data": data}])
+    return SimpleNamespace(layers=[{"type": "basemap"}, {"type": "regions", "data": data}], dataset={"output": output})
 
 
 def test_current_credits_follow_the_code_and_recipe():
@@ -45,26 +47,43 @@ def test_every_bundled_credit_has_a_current_one():
     assert [l for l in lines if sum(k in l for k, _ in recredit.CURRENT) != 1] == []
 
 
-def make_zip(path, folder, credits, readme=True, movie=b"\x00mp4 bytes\xff" * 50):
-    """Write a dataset zip as bundle does, stored, with a movie, a playlist naming the credits and optionally a README listing them. Helper; not itself tested."""
+def test_current_licences_name_the_work():
+    """Checks a published OpenStreetMap note names a movie recipe's output a movie and a texture's an image, a recipe's own note is kept, a second pass changes nothing, and every licence note before and after this version matches exactly one of NOTES' phrases. Covers current_licences and NOTES against LICENSE_NOTES; a licence added without a phrase fails here."""
+    from sosforge.build import LICENSE_NOTES, license_note
+    old = ["Released under CC BY 4.0 by the author.", OLD_NOTE]
+    assert recredit.current_licences(old, recipe_with()) == [old[0], NEW_NOTE]
+    assert recredit.current_licences(old, recipe_with(output="texture")) == old
+    assert recredit.current_licences([NEW_NOTE], recipe_with()) == [NEW_NOTE]
+    notes = [OLD_NOTE] + [license_note(i, o) for i in LICENSE_NOTES for o in ("movie", "texture")]
+    assert [n for n in notes if sum(k in n for k, _ in recredit.NOTES) != 1] == []
+    assert sorted(i for _, i in recredit.NOTES) == sorted(LICENSE_NOTES)
+
+
+def make_zip(path, folder, credits, readme=True, movie=b"\x00mp4 bytes\xff" * 50, notes=("See credits.",)):
+    """Write a dataset zip as bundle does, stored, with a movie, a playlist naming the credits and optionally a README listing them and the licence notes. Helper; not itself tested."""
     with zipfile.ZipFile(path, "w", zipfile.ZIP_STORED) as z:
         z.writestr(zipfile.ZipInfo(f"{folder}/movie.mp4", (2026, 11, 25, 18, 7, 10)), movie)
         z.writestr(zipfile.ZipInfo(f"{folder}/playlist.sos", (2026, 11, 25, 18, 7, 12)),
                    f'name = "X"\ndescription = {{{{ How long people live. Credits: {"; ".join(credits)}. }}}}\n')
         if readme:
             z.writestr(zipfile.ZipInfo(f"{folder}/README.md", (2026, 11, 25, 18, 7, 12)),
-                       "# X\n\n## Credits\n\n" + "".join(f"- {c}\n" for c in credits) + "\n## Licences\n\n- See credits.\n")
+                       "# X\n\n## Credits\n\n" + "".join(f"- {c}\n" for c in credits)
+                       + "\n## Licences\n\n" + "".join(f"- {n}\n" for n in notes) + "\n## Settings\n")
     return path
 
 
 def test_recredit_rewrites_only_the_credits(tmp_path):
-    """Checks recredit rewrites the README's credit list and the playlist's Credits sentence in every zip, a browser preview without a README included, keeps every other file's bytes and every entry's date, and refuses zips whose READMEs disagree, a zip missing the credits, none with a README, or writing over the published zips. Covers recredit, recredit_zip and published_credits; real zips are checked by hand against a full rebuild (design/v0/v0.9.14.md)."""
+    """Checks recredit rewrites the README's credit list and licence notes and the playlist's Credits sentence in every zip, a browser preview without a README included, keeps every other file's bytes and every entry's date, rewrites only the notes when the credits are current, and refuses zips whose READMEs disagree, a zip missing the credits, none with a README, or writing over the published zips. Covers recredit, recredit_zip, bullets and published_lists; real zips are checked by hand (design/v0/v0.9.14.md, v0.9.17.md)."""
     pub = tmp_path / "pub"
     pub.mkdir()
     old = [BASEMAP, OLD_OSM]
-    zips = [make_zip(pub / "x_4k.zip", "x", old), make_zip(pub / "x_web.zip", "x_web", old, readme=False)]
+    zips = [make_zip(pub / "x_4k.zip", "x", old, notes=[OLD_NOTE]), make_zip(pub / "x_web.zip", "x_web", old, readme=False)]
     got_old, new, changed = recredit.recredit(recipe_with(), zips, tmp_path / "out")
-    assert got_old == old and new == [BASEMAP, overpass.ATTRIBUTION] and changed == {"x_4k.zip": 2, "x_web.zip": 1}
+    assert got_old == {"credits": old, "licences": [OLD_NOTE]}
+    assert new == {"credits": [BASEMAP, overpass.ATTRIBUTION], "licences": [NEW_NOTE]}
+    assert changed == {"x_4k.zip": 2, "x_web.zip": 1}
+    readme = zipfile.ZipFile(tmp_path / "out" / "x_4k.zip").read("x/README.md").decode()
+    assert f"## Licences\n\n- {NEW_NOTE}\n\n## Settings" in readme and OLD_NOTE not in readme
     for name in ("x_4k.zip", "x_web.zip"):
         with zipfile.ZipFile(pub / name) as a, zipfile.ZipFile(tmp_path / "out" / name) as b:
             assert [i.filename for i in a.infolist()] == [i.filename for i in b.infolist()]
@@ -79,6 +98,10 @@ def test_recredit_rewrites_only_the_credits(tmp_path):
     assert "How long people live. Credits: " in (tmp_path / "out" / "x_4k.zip").read_bytes().decode(errors="ignore")
     assert not list((tmp_path / "out").glob("*.part"))
 
+    current = [BASEMAP, overpass.ATTRIBUTION]
+    only_notes = make_zip(pub / "n_4k.zip", "n", current, notes=[OLD_NOTE])
+    got_old, new, changed = recredit.recredit(recipe_with(), [only_notes], tmp_path / "out_n")
+    assert new == {"credits": current, "licences": [NEW_NOTE]} and changed == {"n_4k.zip": 1}
     make_zip(pub / "y_4k.zip", "y", [BASEMAP])
     with pytest.raises(RecipeError, match="different credits"):
         recredit.recredit(recipe_with(), [zips[0], pub / "y_4k.zip"], tmp_path / "out2")
@@ -93,10 +116,11 @@ def test_recredit_rewrites_only_the_credits(tmp_path):
 
 
 def test_recredit_command_prints_what_changed(tmp_path, capsys, monkeypatch):
-    """Checks `sos recredit <slug> <zips> --out` loads the recipe, writes the zips and prints each changed credit and each zip's count of changed files. Covers cmd_recredit and its argument parsing against the bundled where_the_world_plays recipe."""
-    z = make_zip(tmp_path / "where_the_world_plays_4k.zip", "where_the_world_plays", [BASEMAP, OLD_OSM])
+    """Checks `sos recredit <slug> <zips> --out` loads the recipe, writes the zips and prints each changed credit and licence note and each zip's count of changed files. Covers cmd_recredit and its argument parsing against the bundled where_the_world_plays recipe."""
+    z = make_zip(tmp_path / "where_the_world_plays_4k.zip", "where_the_world_plays", [BASEMAP, OLD_OSM], notes=[OLD_NOTE])
     monkeypatch.chdir(tmp_path)   # so no .env.local is read
     assert cli.main(["recredit", "where_the_world_plays", str(z), "--out", str(tmp_path / "out")]) == 0
     out = capsys.readouterr().out
     assert f"credit: {OLD_OSM}\n     -> {overpass.ATTRIBUTION}" in out and "where_the_world_plays_4k.zip: 2 files changed" in out
+    assert f"licence: {OLD_NOTE}\n      -> {NEW_NOTE}" in out
     assert (tmp_path / "out" / z.name).exists()

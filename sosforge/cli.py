@@ -132,15 +132,17 @@ def cmd_bundle(args) -> int:
 
 
 def cmd_recredit(args) -> int:
-    """Rewrite the credits in a dataset's built zips to what the code and its recipe give now, into --out, printing each credit that changes and each zip's changed files. Tested by test_recredit.py::test_recredit_command_prints_what_changed."""
+    """Rewrite the credits and licence notes in a dataset's built zips to what the code and its recipe give now, into --out, printing each credit and note that changes and each zip's changed files. Tested by test_recredit.py::test_recredit_command_prints_what_changed."""
     from .recipe import load_recipe
     from .recredit import recredit
-    old, new, changed = recredit(load_recipe(args.slug), [Path(z) for z in args.zips], Path(args.out))
-    for o, n in zip(old, new):
-        if o != n:
-            print(f"credit: {o}\n     -> {n}")
-    if len(old) != len(new) or old == new:
-        print("credits unchanged" if old == new else f"credits: {len(old)} -> {len(new)} lines")
+    olds, news, changed = recredit(load_recipe(args.slug), [Path(z) for z in args.zips], Path(args.out))
+    for key, word in (("credits", "credit"), ("licences", "licence")):
+        old, new = olds[key], news[key]
+        for o, n in zip(old, new):
+            if o != n:
+                print(f"{word}: {o}\n{' ' * (len(word) - 1)}-> {n}")
+        if len(old) != len(new) or old == new:
+            print(f"{key} unchanged" if old == new else f"{key}: {len(old)} -> {len(new)} lines")
     for name, n in changed.items():
         print(f"{name}: {n} file{'' if n == 1 else 's'} changed")
     return 0
@@ -255,7 +257,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("slug")
     p.add_argument("--dist", default="dist")
     p.set_defaults(fn=cmd_bundle)
-    p = sub.add_parser("recredit", help="rewrite the credits in a dataset's built zips without rendering")
+    p = sub.add_parser("recredit", help="rewrite the credits and licence notes in a dataset's built zips without rendering")
     p.add_argument("slug", help="the recipe whose credits the zips should carry")
     p.add_argument("zips", nargs="+", help="that dataset's zips, every length and style")
     p.add_argument("--out", required=True, help="the folder to write the recredited zips to, under the same names")

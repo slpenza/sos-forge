@@ -217,6 +217,21 @@ def test_label_ends_with_the_credit(tmp_path):
         load_recipe(make(tmp_path / "p", credited.replace('mode = "labels"\n', "")))
 
 
+def test_licence_note_names_the_work():
+    """Checks the OpenStreetMap note calls a movie recipe's output a movie and a texture's an image, a note without the work stays as written, and gather_credits notes each layer's licence once for the recipe's output. Covers license_note and gather_credits' notes; the README a real build writes them into is not checked for this note."""
+    from types import SimpleNamespace
+
+    from sosforge.build import LICENSE_NOTES, gather_credits, license_note
+    osm = "Contains OpenStreetMap data (ODbL 1.0): this {} is a Produced Work; keep '\u00a9 OpenStreetMap contributors'."
+    assert license_note("ODbL-1.0", "movie") == osm.format("movie")
+    assert license_note("ODbL-1.0", "texture") == osm.format("image")
+    assert license_note("CC-BY-SA-4.0", "movie") == LICENSE_NOTES["CC-BY-SA-4.0"]
+    layer = SimpleNamespace(meta={"license": "ODbL-1.0"}, credits=lambda: ["\u00a9 OpenStreetMap contributors"])
+    for output, work in (("movie", "movie"), ("texture", "image")):
+        recipe = SimpleNamespace(dataset={"credits": [], "license": "", "output": output})
+        assert gather_credits(recipe, [layer, layer]) == (["\u00a9 OpenStreetMap contributors"], [osm.format(work)])
+
+
 def test_labels_mode_skips_panels(tmp_path):
     """Checks [hud] mode = "labels" bakes no panels into frames but still writes visible SOS labels, and textures get no labels. Covers FrameRenderer.label, labels-mode rendering and playlist label lines; this test is not itself tested."""
     from sosforge.build import FrameRenderer, make_context, make_layers, prepare_layers
