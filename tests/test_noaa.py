@@ -13,7 +13,11 @@ f = lambda n: {"label": n, "url": f"{REL}/{n}"}  # noqa: E731
 MOVIE = {
     "slug": "gr", "name": "Getting Richer", "kind": "movie", "width": 4096, "height": 2048, "duration_s": 40.4,
     "source_fps": 30.0,
-    "playlist": {"description": "Average income per person. Credits: NASA Blue Marble; Maddison Project."},
+    # As datasets.json carries them: the dataset-level `labels` is the simulator's labels.txt path, and a painted
+    # version's playlist hides its labels.
+    "labels": "datasets/gr/labels.txt",
+    "playlist": {"description": "Average income per person. Credits: NASA Blue Marble; Maddison Project.",
+                 "labelvisible": "false"},
     "credits": ["NASA Blue Marble, via NASA Global Imagery Browse Services (GIBS), part of NASA's ESDIS",
                 "Maddison Project Database 2023; Our World in Data (CC BY 4.0)"],
     "sources": [{"label": "Maddison Project Database 2023", "url": "https://example.com/maddison"}],
@@ -63,17 +67,35 @@ def test_draft_follows_noaa_checklist():
 
 
 def test_files_offer_the_recommended_length():
-    """Checks the draft's files are the recommended length's, whose length the first sentence gives, each line naming its version before its link, with the dataset's own downloads once, then one line naming the other lengths shortest first; a still or single-length dataset is its lines alone, and one without labels names its files as the movie. Covers files_of; how NOAA reads the list is not tested."""
+    """Checks the draft's files are the recommended length's, whose length the first sentence gives, each line naming its version before its link, with the dataset's own downloads once, then one line naming the other lengths shortest first; a still or single-length dataset is its lines alone, a painted movie without a labels choice names its files as the movie, and one whose only text is shown SOS labels (Where the World Plays since v0.9.15) names them as SOS labels. Covers files_of and text_only_as_labels; how NOAA reads the list is not tested."""
     assert noaa.files_of(MOVIE) == [
         f"- Text painted on: {REL}/gr_4k.zip", f"- Text painted on, H.264: {REL}/gr_4k_h264.zip",
         f"- Text as SOS labels: {REL}/gr_labels_4k.zip",
         "Also available at 20 s and 1 min 41 s.",
     ]
     assert noaa.files_of(STILL) == [f"- Image: {REL}/aurora_4k.zip"]
-    plain = {**MOVIE, "lengths": [{"seconds": 40, "default": True, "downloads": MOVIE["downloads"]}]}
+    # Single-style lengths carry `labels: null`, as site.py's length_entries writes them, beside the dataset's path.
+    plain = {**MOVIE, "lengths": [{"seconds": 40, "default": True, "downloads": MOVIE["downloads"], "labels": None}]}
     assert noaa.files_of(plain) == [f"- Movie: {REL}/gr_4k.zip", f"- Movie, H.264: {REL}/gr_4k_h264.zip"]
+    shown = {**MOVIE, "playlist": {**MOVIE["playlist"], "labelvisible": "true"},
+             "lengths": [{**x, "labels": None} for x in MOVIE["lengths"]]}
+    assert noaa.files_of(shown) == [
+        f"- Text as SOS labels: {REL}/gr_4k.zip", f"- Text as SOS labels, H.264: {REL}/gr_4k_h264.zip",
+        "Also available at 20 s and 1 min 41 s.",
+    ]
+    assert noaa.text_only_as_labels(shown) and not noaa.text_only_as_labels(MOVIE)
+    assert not noaa.text_only_as_labels({**shown, "labels": None}), "shown labels need a labels.txt to show"
     three = {**MOVIE, "lengths": [*MOVIE["lengths"], {"seconds": 10, "default": False, "downloads": []}]}
     assert noaa.files_of(three)[-1] == "Also available at 10 s, 20 s and 1 min 41 s."
+
+
+def test_draft_failures_name_the_dataset():
+    """Checks every shape the manifest gives a dataset drafts without failing, and that one which can't be drafted comes back as one line naming its slug and the error. Covers draft_failures; that tools/smoke.py prints its lines is not tested."""
+    plain = {**MOVIE, "slug": "plain", "lengths": [{**x, "labels": None} for x in MOVIE["lengths"]]}
+    shown = {**plain, "slug": "shown", "playlist": {**MOVIE["playlist"], "labelvisible": "true"}}
+    assert noaa.draft_failures([MOVIE, STILL, plain, shown], "https://sos.example.org") == []
+    broken = {k: v for k, v in STILL.items() if k != "name"}
+    assert noaa.draft_failures([MOVIE, broken], "https://sos.example.org") == ["aurora: KeyError: 'name'"]
 
 
 def test_description_gives_the_pace():

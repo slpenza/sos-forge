@@ -101,12 +101,21 @@ def terms(credits: list[str]) -> list[str]:
     return out or ["[[Terms of use for this dataset's data]]"]
 
 
+def text_only_as_labels(d: dict) -> bool:
+    """Return whether a movie's only text is SOS labels: it ships labels.txt (datasets.json's dataset-level `labels`, a site path) and its playlist shows them, as a recipe with `[hud] mode = "labels"` writes it. Tested by test_noaa.py::test_files_offer_the_recommended_length with the shapes site.py writes."""
+    shown = str(d.get("playlist", {}).get("labelvisible", "")).strip().lower() == "true"
+    return d.get("kind") == "movie" and bool(d.get("labels")) and shown
+
+
 def files_of(d: dict) -> list[str]:
-    """Return the recommended length's zips, whose length the first sentence gives, each line naming its version (text painted on, its H.264 copy, or text as SOS labels) before its link, then one line naming the other lengths. Tested by test_noaa.py::test_files_offer_the_recommended_length and test_draft_follows_noaa_checklist."""
+    """Return the recommended length's zips, whose length the first sentence gives, each line naming its version (text painted on, its H.264 copy, text as SOS labels, or the movie or image) before its link, then one line naming the other lengths. Tested by test_noaa.py::test_files_offer_the_recommended_length and test_draft_follows_noaa_checklist, and on a site.py-built manifest by test_site.py::test_build_site_end_to_end."""
     lengths = d.get("lengths") or []
     main = next((x for x in lengths if x.get("default")), lengths[0] if lengths else {})
-    labels = main.get("labels") or d.get("labels")
-    named = "Text painted on" if labels else ("Image" if d.get("kind") == "texture" else "Movie")
+    # A length's `labels` is its SOS-labels zip, set only when the dataset offers both text styles. The dataset's own
+    # `labels` is the simulator's labels.txt path, never a zip, so it can't stand in for one (v0.9.16).
+    labels = main.get("labels")
+    named = ("Text painted on" if labels else "Image" if d.get("kind") == "texture"
+             else "Text as SOS labels" if text_only_as_labels(d) else "Movie")
     # The dataset's own downloads are its recommended length's, so both are listed, each zip once.
     seen, lines = set(), []
     for f in [*d.get("downloads", []), *main.get("downloads", [])]:
@@ -155,6 +164,17 @@ def draft(d: dict, site_url: str, sender: dict) -> dict:
         site,
     ])
     return {"to": NOAA_ADDRESS, "subject": f"Dataset for the SOS Data Catalog: {d['name']}", "body": body}
+
+
+def draft_failures(datasets: list[dict], site_url: str) -> list[str]:
+    """Return one line for each published dataset whose submission draft can't be written, naming its slug and the error, so a manifest shape the draft doesn't expect shows up when the site deploys, not when a submission is due. Tested by test_noaa.py::test_draft_failures_name_the_dataset and on a site.py-built manifest by test_site.py::test_build_site_end_to_end; tools/smoke.py runs it on the live manifest after each deploy."""
+    out = []
+    for d in datasets:
+        try:
+            draft(d, site_url, {"address": "check@example.org", "name": "Check"})
+        except Exception as exc:   # any failure here is the finding, whatever its type
+            out.append(f"{d.get('slug', '?')}: {type(exc).__name__}: {exc}")
+    return out
 
 
 def unfilled(text: str) -> list[str]:

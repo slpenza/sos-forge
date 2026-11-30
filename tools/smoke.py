@@ -90,9 +90,14 @@ def main(argv: list[str]) -> int:
     urls, previews = download_urls(manifest), preview_paths(manifest)
     failures += [f"download does not answer: {u}" for u in urls if not answers(u)]
     failures += [f"preview does not answer: {p}" for p in previews if not answers(f"{origin}/{p}")]
+    # Every live dataset must draft for sos admin, so a manifest shape the draft doesn't expect fails the deploy that
+    # publishes it (design/v0/v0.9.16.md).
+    from sosforge import noaa
+    datasets = manifest.get("datasets", [])
+    failures += [f"NOAA draft fails: {x}" for x in noaa.draft_failures(datasets, origin)]
     for f in failures:
         print("FAIL", f)
-    print(f"{len(PAGES)} pages, {len(urls)} downloads, {len(previews)} preview files: "
+    print(f"{len(PAGES)} pages, {len(urls)} downloads, {len(previews)} preview files, {len(datasets)} NOAA drafts: "
           f"{'all good' if not failures else f'{len(failures)} problems'}")
     return 1 if failures else 0
 
