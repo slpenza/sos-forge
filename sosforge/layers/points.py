@@ -237,6 +237,6 @@ class PointsLayer(Layer):
                       f"{total:,} points ({detail}); {meta['dropped']} rows dropped for bad coordinates/dates")]
 
     def credits(self) -> list[str]:
-        """Return the source attribution. Tested by test_layers.py::test_points_static_glow_and_values."""
-        meta = self.store.get_json("meta") if self.store else {}
-        return [meta["attribution"]] if meta.get("attribution") else []
+        """Return the recipe's attribution or the source's current one, never the cache's, so a corrected credit reaches a cached rebuild. Tested by test_layers.py::test_points_static_glow_and_values and test_credits_follow_the_source_not_the_cache."""
+        a = self.opts["attribution"] or self._load().attribution
+        return [a] if a else []

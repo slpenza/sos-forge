@@ -53,7 +53,7 @@ queries = [
 ]
 
 [hud]
+mode = "labels"               # SOS draws the text, so the credit stays on screen while the globe turns
 title = "{category}"
-subtitle = "{count:,} places mapped in OpenStreetMap"
-anchors = [-20, 90, -140]     # open ocean at 30S: South Atlantic, Indian, South Pacific
-lat = -30
+subtitle = "{count:,} places mapped"
+credit = "© OpenStreetMap contributors"   # OSM asks for an on-screen credit when its map is a video's main content

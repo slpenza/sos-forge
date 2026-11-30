@@ -38,6 +38,8 @@ Unknown keys are errors, and the error suggests the closest valid key.
 |---|---|---|
 | `enabled` | `true` | Draw the panel |
 | `title`, `subtitle` | `"{name}"`, `""` | Python format templates (see values below) |
+| `mode` | `"panels"` | `"panels"` paints the panel into the frames and hides the SOS labels; `"labels"` paints nothing and SOS draws the text as labels |
+| `credit` | `""` | Text every SOS label line ends with, such as a credit a source asks to have on screen. It needs `mode = "labels"`, since painted panels hide the labels |
 | `icon` | none | A registered icon name (e.g. `moon_phase` from the lunar recipe) |
 | `progress`, `progress_ticks` | `false`, `[]` | Progress bar of the animation fraction, plus tick marks |
 | `anchors` | `[0, 180]` | Longitudes where the panel is repeated |

@@ -185,6 +185,6 @@ class RegionsLayer(Layer):
                       f"{m['matched_rows']:,} of {m['rows']:,} rows matched a region code")]
 
     def credits(self) -> list[str]:
-        """Return the region and data attributions. Tested indirectly by test_v3_layers.py::test_regions_shade_by_year_with_legend."""
-        m = self.store.get_json("meta") if self.store else {}
-        return list(m.get("attribution", []))
+        """Return the region and data sources' current attributions, never the cache's, so a corrected credit reaches a cached rebuild. Tested indirectly by test_v3_layers.py::test_regions_shade_by_year_with_legend; the cache case is tested for points only."""
+        regions, data = self._load()
+        return [a for a in (regions.attribution, data.attribution) if a]

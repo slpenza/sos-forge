@@ -177,7 +177,7 @@ class TracksLayer(Layer):
                       f"{s['count']} activities, {s['distance_km']:,.0f} km after trimming {self.opts['privacy_trim_m']:.0f} m from each end")]
 
     def credits(self) -> list[str]:
-        """Return the source attribution if any. Tested indirectly by test_build.py::test_texture_build_end_to_end."""
-        s = self.store.get_json("stats") if self.store else {}
-        return [s["attribution"]] if s.get("attribution") else []
+        """Return the recipe's attribution or the source's current one, never the cache's, so a corrected credit reaches a cached rebuild. Tested indirectly by test_build.py::test_texture_build_end_to_end; the cache case is tested for points only."""
+        a = self.opts["attribution"] or self._load().attribution
+        return [a] if a else []
 

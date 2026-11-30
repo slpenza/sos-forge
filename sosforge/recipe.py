@@ -21,7 +21,7 @@ DATASET_KEYS = {"name": REQUIRED, "slug": None, "stem": None, "description": "",
 ANIMATION_KEYS = {"frames": 720, "fps": 30, "loop": True, "start": None, "end": None}
 HUD_KEYS = {"enabled": True, "title": "{name}", "subtitle": "", "icon": None, "progress": False,
             "progress_ticks": [], "anchors": [0.0, 180.0], "lat": -30.0, "width_deg": 40.0, "height_deg": 10.0,
-            "font": None, "fit_samples": 96, "mode": "panels"}
+            "font": None, "fit_samples": 96, "mode": "panels", "credit": ""}
 CODECS = ("mpeg4", "h264")
 # MPEG-4 Part 2 first: NOAA's content guide recommends it and warns H.264 "can cause errors in the SOS software".
 # H.264 is also built until the target SOS site confirms which it plays (design/v0/v0.1.0.md).
@@ -170,6 +170,9 @@ def load_recipe(ref: str | Path) -> Recipe:
     if hud["mode"] not in ("panels", "labels"):
         raise RecipeError("[hud] mode must be 'panels' (styled panels baked into the frames, SOS labels hidden) or "
                           "'labels' (no baked panels; SOS draws the text as static labels)")
+    if hud["credit"] and hud["mode"] == "panels":
+        raise RecipeError("[hud] credit is shown at the end of every SOS label, which painted panels hide; "
+                          "set mode = \"labels\" so it is on screen")
     codecs = encode["codecs"]
     if not isinstance(codecs, list) or not codecs or any(c not in CODECS for c in codecs) or len(set(codecs)) != len(codecs):
         raise RecipeError(f"[encode] codecs must be a non-empty list of distinct values from {list(CODECS)}; the first is the primary")

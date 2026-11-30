@@ -1,7 +1,7 @@
 // Tests for choosing a dataset version. Run: node --test site/js/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STYLES, defaultStyle, lengthOption, pickVersion, simulatorHref } from './versions.js';
+import { STYLES, defaultStyle, labelsShown, lengthOption, pickVersion, simulatorHref } from './versions.js';
 
 const file = (n) => ({ label: n, url: `https://example.com/${n}` });
 const D = {
@@ -43,7 +43,6 @@ test('a length and style pick their own preview, labels, download and link; seco
   assert.deepEqual(v.downloads.map((x) => x.label), ['gr_101s_labels_4k.zip']);
   assert.ok(!v.isDefault);
   assert.equal(simulatorHref('gr', v), 'simulator.html?d=gr&s=101');
-  assert.equal(simulatorHref('gr', pickVersion(D, 40, 'labels')), 'simulator.html?d=gr', 'an old ?text=labels link opens the default');
   assert.equal(simulatorHref('gr', pickVersion(D, '101', 'painted')), 'simulator.html?d=gr&s=101&text=painted');
 });
 
@@ -66,4 +65,12 @@ test('unknown lengths and styles fall back to the default; a dataset without len
 test('length options show the pace when the dataset has a step', () => {
   assert.equal(lengthOption(101, { unit: 'year', count: 202 }), '1 min 41 s · 0.5 s/year');
   assert.equal(lengthOption(36, null), '36 s');
+});
+
+test('labels show as the picked text says, and as the playlist says when there is no choice', () => {
+  assert.equal(labelsShown(pickVersion(D)), true);
+  assert.equal(labelsShown(pickVersion(D, 40, 'painted')), false);
+  const only = { ...D, lengths: D.lengths.map(({ labels, previews, ...l }) => ({ ...l, previews: { painted: previews.painted } })) };
+  assert.equal(labelsShown(pickVersion(only)), undefined, 'a dataset with one text style leaves it to labelvisible');
+  assert.equal(labelsShown(pickVersion({ slug: 'x', preview: 'p.mp4', downloads: [] })), undefined);
 });

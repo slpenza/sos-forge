@@ -126,6 +126,15 @@ def test_points_static_glow_and_values(tmp_path):
     assert c.passed and "1 rows dropped" in c.detail and pts.credits() == ["Me"]
 
 
+def test_credits_follow_the_source_not_the_cache(tmp_path):
+    """Checks a points layer whose cache holds an older credit still credits its source's current attribution, as a rebuild after a credit fix must. Covers PointsLayer.credits; this test is not itself tested."""
+    toml = POINTS.format(extra="").replace('path = "pts.csv"', 'path = "pts.csv", attribution = "Now"')
+    ctx, layers, fr = setup(tmp_path, toml, {"pts.csv": CSV})
+    pts = layers[1]
+    pts.store.put_json("meta", {**pts.store.get_json("meta"), "attribution": "Stale"})
+    assert pts.credits() == ["Now"]
+
+
 def test_points_cycle_spotlight(tmp_path):
     """Checks the spotlight cycle highlights each category in turn, ends on all, crossfades, and labels the HUD. Covers PointsLayer._segment and values with cycle; this test is not itself tested."""
     extra = 'category = "kind"\ncycle = true\ncycle_all_label = "Everything"\ncycle_dim = 0.1'

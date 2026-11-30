@@ -123,7 +123,7 @@ class GridLayer(Layer):
                       f"peak {m['peak']:.3g}, shown from {m['vmin']:.3g} to {m['vmax']:.3g}")]
 
     def credits(self) -> list[str]:
-        """Return the field's attribution. Tested indirectly by test_v3_layers.py::test_grid_layer_glows_and_reports_times."""
-        m = self.store.get_json("meta") if self.store else {}
-        return [m["attribution"]] if m.get("attribution") else []
+        """Return the recipe's attribution or the field's current one, never the cache's, so a corrected credit reaches a cached rebuild. Tested indirectly by test_v3_layers.py::test_grid_layer_glows_and_reports_times; the cache case is tested for points only."""
+        a = self.opts["attribution"] or self._load().attribution
+        return [a] if a else []
 

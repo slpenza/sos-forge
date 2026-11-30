@@ -69,7 +69,7 @@ def size_label(width: int) -> str:
 
 
 def apply_text_style(recipe: Recipe, opts: BuildOptions) -> str | None:
-    """Switch the recipe's text between panels painted into the frames and SOS labels for --hud, returning the style to tag outputs with, or None when it is the recipe's own. Tested by test_build.py::test_length_variant_build."""
+    """Switch the recipe's text between panels painted into the frames and SOS labels for --hud, returning the style to tag outputs with, or None when it is the recipe's own, and refuse panels for a recipe whose credit must be on screen. Tested by test_build.py::test_length_variant_build and test_label_ends_with_the_credit."""
     if opts.hud is None:
         return None
     if opts.hud not in ("panels", "labels"):
@@ -78,6 +78,8 @@ def apply_text_style(recipe: Recipe, opts: BuildOptions) -> str | None:
         raise RecipeError("--hud chooses how a movie's text is shown; this recipe has no movie text")
     if opts.hud == recipe.hud["mode"]:
         return None
+    if opts.hud == "panels" and recipe.hud["credit"]:
+        raise RecipeError("--hud panels would hide this recipe's [hud] credit, which only SOS labels show on screen")
     recipe.hud["mode"] = opts.hud
     return opts.hud
 
@@ -188,10 +190,11 @@ class FrameRenderer:
         return v
 
     def label(self, index: int) -> str:
-        """Return one frame's HUD text as a single SOS label line: the title, then the subtitle after a middle dot. Tested by test_build.py::test_movie_build_end_to_end and test_labels_mode_skips_panels."""
+        """Return one frame's HUD text as a single SOS label line: the title, the subtitle and the credit, each after a middle dot. Tested by test_build.py::test_movie_build_end_to_end, test_labels_mode_skips_panels and test_label_ends_with_the_credit."""
         spec = self.ctx.recipe.hud
         v = self.values(self.ctx.timeline.at(index))
-        parts = [render_template(spec["title"], v)] + ([render_template(spec["subtitle"], v)] if spec["subtitle"] else [])
+        parts = ([render_template(spec["title"], v)] + ([render_template(spec["subtitle"], v)] if spec["subtitle"] else [])
+                 + [spec["credit"]])
         return "  \u00b7  ".join(" ".join(p.split()) for p in parts if p.strip())
 
     def frame(self, index: int) -> np.ndarray:

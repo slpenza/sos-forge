@@ -28,6 +28,11 @@ export function pickVersion(d, seconds, style) {
 }
 
 /**
+ * Return whether a version starts with its SOS labels shown: as its text style says when its length offers a choice, else undefined, so its playlist's labelvisible decides, as a recipe whose only text is SOS labels needs. Tested by versions.test.mjs.
+ */
+export const labelsShown = (v) => (v.length && v.length.labels ? v.style === 'labels' : undefined);
+
+/**
  * Return a version's kind as the site's counts name it: an SOS-labels version, another length, or the standard one. Tested by count.test.mjs.
  */
 export function versionKind(v) {

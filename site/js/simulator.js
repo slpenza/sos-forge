@@ -6,7 +6,7 @@
 import { Globe, attachControls } from './globe.js';
 import { parsePlaylist, parseLabels, playbackSettings, findDataFile } from './playlist.js';
 import { visitorView } from './sphere-math.js';
-import { pickVersion, simulatorHref, versionKind, versionPicker } from './versions.js';
+import { labelsShown, pickVersion, simulatorHref, versionKind, versionPicker } from './versions.js';
 import { cantPlayText, frameProblems, isVideoFile, videoTitle } from './video360.js';
 
 const $ = (id) => document.getElementById(id);
@@ -255,9 +255,9 @@ async function playVersion(d, v, keepPlace) {
   const place = m && m.duration ? { at: m.currentTime / m.duration, paused: state.paused } : {};
   let labels = [];
   if (v.labels) { try { labels = parseLabels(await (await fetch(v.labels)).text()); } catch { labels = []; } }
-  // The SOS-labels version's playlist shows its labels; the painted one ships them hidden, as on a sphere.
+  // The SOS-labels version shows its labels and the painted one hides them, as on a sphere; with no choice, the playlist says.
   start(playbackSettings(d.playlist), v.video, d.kind === 'movie', d.source_fps || 30,
-    { credits: d.credits, licences: d.licences, downloads: v.downloads, labels, labelsOn: v.style === 'labels',
+    { credits: d.credits, licences: d.licences, downloads: v.downloads, labels, labelsOn: labelsShown(v),
       count: { dataset: d.slug, version: versionKind(v) }, ...place });
 }
 

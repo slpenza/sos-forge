@@ -201,6 +201,22 @@ def test_strict_failure_raises(tmp_path):
     assert not all(c["passed"] for c in s["checks"])
 
 
+def test_label_ends_with_the_credit(tmp_path):
+    """Checks a [hud] credit ends every SOS label line after a middle dot, and that a credit with painted panels is refused in the recipe and through --hud panels. Covers FrameRenderer.label, load_recipe's credit check and apply_text_style; this test is not itself tested."""
+    from sosforge.build import FrameRenderer, apply_text_style, make_context, make_layers, prepare_layers
+    from sosforge.recipe import RecipeError, load_recipe
+    credited = MOVIE.replace('progress = true', 'progress = true\nmode = "labels"\ncredit = "\u00a9 Someone"')
+    r = load_recipe(make(tmp_path, credited.replace("frames = 6", "frames = 2")))
+    ctx = make_context(r, BuildOptions(build_dir=tmp_path / "b", workers=1))
+    layers = make_layers(ctx)
+    prepare_layers(ctx, layers)
+    assert FrameRenderer(ctx, layers).label(1) == "Growth  \u00b7  2010 3 places  \u00b7  \u00a9 Someone"
+    with pytest.raises(RecipeError, match="credit"):
+        apply_text_style(r, BuildOptions(hud="panels"))
+    with pytest.raises(RecipeError, match="credit"):
+        load_recipe(make(tmp_path / "p", credited.replace('mode = "labels"\n', "")))
+
+
 def test_labels_mode_skips_panels(tmp_path):
     """Checks [hud] mode = "labels" bakes no panels into frames but still writes visible SOS labels, and textures get no labels. Covers FrameRenderer.label, labels-mode rendering and playlist label lines; this test is not itself tested."""
     from sosforge.build import FrameRenderer, make_context, make_layers, prepare_layers
