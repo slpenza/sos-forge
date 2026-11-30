@@ -1,12 +1,8 @@
-"""`sos` command line: new, list, build, still, check."""
+"""`sos` command line: new, list, build, still, check, bundle, recredit."""
 from __future__ import annotations
 
 import argparse
-import functools
-import http.server
 import logging
-import os
-import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -16,7 +12,6 @@ from .envfile import load_env_file
 from .recipe import RecipeError, default_search_paths, slugify
 
 LOG = logging.getLogger("sosforge")
-LOADED_ENV: list[str] = []   # the variables main() took from ./.env.local, which a rebuild reads again
 
 TEMPLATE = '''# sos-forge recipe. Preview:  sos build {slug} --preview     Full size:  sos build {slug}
 # Schema: docs/recipe-reference.md
@@ -124,8 +119,8 @@ def cmd_check(args) -> int:
 
 
 def cmd_bundle(args) -> int:
-    """Zip a slug's built dataset folders, and a browser preview of each other version, for a GitHub Release upload. Tested by test_site.py::test_bundle_and_folder_dataset and test_version_previews through bundle(); the CLI wrapper is exercised manually."""
-    from .site import bundle
+    """Zip a slug's built dataset folders, and a browser preview of each other version, for a GitHub Release upload. Tested by test_cli.py::test_bundle_command, and bundle() by test_bundle.py."""
+    from .bundle import bundle
     for z in bundle(args.slug, Path(args.dist)):
         print(z)
     return 0
@@ -147,52 +142,6 @@ def cmd_recredit(args) -> int:
         print(f"as of: {args.as_of}")
     for name, n in changed.items():
         print(f"{name}: {n} file{'' if n == 1 else 's'} changed")
-    return 0
-
-
-def site_argv(args, out: Path) -> list[str]:
-    """Return the `sos site` command line that builds what args describe into out without serving, for the preview's rebuilds: the same settings, dataset folder, Ask & Answer choice and changes. Tested by test_cli.py::test_site_argv_rebuilds_every_option, which sets each of the site command's options."""
-    argv = [sys.executable, "-m", "sosforge.cli", *(["-v"] if args.verbose else []), "site",
-            "--config", args.config, "--out", str(out)]
-    if args.dist:
-        argv += ["--dist", args.dist]
-    if args.ask_base:
-        argv += ["--ask-base", args.ask_base]
-    if args.no_ask:
-        argv.append("--no-ask")
-    if args.no_check_downloads:
-        argv.append("--no-check-downloads")
-    for repo in args.changes or ():
-        argv += ["--changes", repo]
-    return argv
-
-
-def cmd_site(args) -> int:
-    """Build the site a site.toml describes into a folder, optionally serving it locally and rebuilding it beside the served copy whenever its code, settings or datasets change. Tested by test_site.py::test_build_site_end_to_end through build_site() and test_reload.py through rebuild(); serving is exercised manually."""
-    from . import reload
-    from .site import build_site
-    out = Path(args.out)
-    manifest = build_site(Path(args.config), out, dist=Path(args.dist) if args.dist else None,
-                          ask_base="" if args.no_ask else (args.ask_base or os.environ.get("SOSFORGE_ASK_BASE")),
-                          check_downloads=not args.no_check_downloads, changes_from=tuple(args.changes or ()))
-    print(f"{out}  ({len(manifest['datasets'])} datasets)")
-    if args.serve:
-        if not args.no_reload:
-            env = {k: v for k, v in os.environ.items() if k not in LOADED_ENV}   # the build reads .env.local afresh
-            build = lambda nxt: subprocess.run(site_argv(args, nxt), env=env).returncode == 0
-            watched = reload.sources(args.config, Path.cwd() / ".env.local", args.dist, *(args.changes or ()))
-            reload.watch(watched, lambda: reload.rebuild(build, out))
-        handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(out))
-        print(f"serving http://localhost:{args.serve}/  (Ctrl-C to stop{'' if args.no_reload else '; it rebuilds on changes'})",
-              flush=True)   # a log file or the console's pipe sees it now, not when the buffer fills
-        http.server.ThreadingHTTPServer(("127.0.0.1", args.serve), handler).serve_forever()
-    return 0
-
-
-def cmd_upload_help(args) -> int:
-    """Upload the help docs to Ask & Answer with the pinned corpus.py and the key in $ASK_UPLOAD_KEY, as a release does. Tested by test_site.py::test_upload_help_uses_the_pinned_corpus through upload_help(); the CLI wrapper runs in tools/release.sh."""
-    from .site import load_config, upload_help
-    upload_help(args.ask_base or os.environ.get("SOSFORGE_ASK_BASE") or load_config(Path(args.config))["ask_base"])
     return 0
 
 
@@ -246,30 +195,6 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--as-of", default="", help="the README's as-of line as the build that made the zips would fill the "
                                                "recipe's as_of, such as \"Mapped as of 22 Nov 2026\"")
     p.set_defaults(fn=cmd_recredit)
-    # The live site's settings (site.toml) live in its deployment's private repo, sos-site (design/v0/v0.9.0.md), so
-    # site and upload-help read ./site.toml: run them from that repo.
-    p = sub.add_parser("site", help="build the site a site.toml describes (gallery, simulator, help, Ask)")
-    p.add_argument("--config", default="site.toml", help="the site's settings (default ./site.toml)")
-    p.add_argument("--out", default="build/site")
-    p.add_argument("--dist", help="use built dataset folders from here instead of release downloads")
-    p.add_argument("--ask-base", help="Ask & Answer API base (default $SOSFORGE_ASK_BASE, then site.toml's ask_base); the "
-                                      "help pages and the ask box are built from the release ask.lock.json pins, fetched from it")
-    p.add_argument("--no-ask", action="store_true", help="build without Ask & Answer: no help pages or ask box, and Help "
-                                                         "links point at the docs on GitHub")
-    p.add_argument("--no-check-downloads", action="store_true",
-                   help="skip checking that every download (and length) in site.toml is on its release")
-    p.add_argument("--changes", action="append", metavar="REPO",
-                   help="another repo whose released For visitors lines join What's new, unlinked (the deployment's)")
-    p.add_argument("--serve", type=int, nargs="?", const=8040, help="serve the result locally on this port")
-    p.add_argument("--no-reload", action="store_true",
-                   help="with --serve, keep serving the first build instead of rebuilding when the code, site.toml, "
-                        ".env.local or the --dist folder changes")
-    p.set_defaults(fn=cmd_site)
-    p = sub.add_parser("upload-help", help="upload the help docs to Ask & Answer with the key in $ASK_UPLOAD_KEY "
-                                           "(a release does this)")
-    p.add_argument("--config", default="site.toml", help="the site's settings (default ./site.toml)")
-    p.add_argument("--ask-base", help="Ask & Answer API base (default $SOSFORGE_ASK_BASE, then site.toml's ask_base)")
-    p.set_defaults(fn=cmd_upload_help)
     return ap
 
 
@@ -279,7 +204,6 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s", datefmt="%H:%M:%S")
     loaded = load_env_file(Path.cwd() / ".env.local")
-    LOADED_ENV[:] = loaded
     if loaded:
         LOG.info("loaded %s from .env.local", ", ".join(loaded))
     try:

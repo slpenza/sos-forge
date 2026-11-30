@@ -24,35 +24,17 @@ sos check where_the_world_plays            # fetch data + run checks, no renderi
 sos build getting_richer --seconds 120     # another length -> dist/getting_richer_120s/
 sos bundle where_the_world_plays           # zip every built folder, length and browser preview for a Release
 sos recredit cities_growing dist/cities_growing_*.zip --out recredited   # new credits, licence notes and --as-of line into built zips, no rendering
-sos site --dist dist --serve               # gallery + simulator + help at http://localhost:8040/
 ```
 
 Deploy by copying `dist/<slug>/` to `/shared/sos/media/site-custom/<slug>/` on the SOS machine (the generated
 README has the exact commands and checksums).
 
-## The site and the simulator
+## The site
 
-`sos site` builds the site behind sos.stevenpenza.com:
-- a gallery of the published datasets, each card showing its date range, and each movie with a play button for its
-  flat preview. Movies with several lengths or text styles have **Length** and **Text** selects, which set what the
-  preview plays, what the simulator opens and what Download fetches
-- a **simulator** that plays a dataset on a virtual 6-foot sphere in the browser, following its `playlist.sos`
-  (frame rate, holds, spin, tilt, and SOS labels drawn on the sphere where the sphere draws them). It has Orbit and
-  Visitor views and the same Length and Text selects, and you can drop in a dataset folder of your own, or a 360
-  video from your camera, to see it on the sphere (design/v0/v0.8.0.md); nothing is uploaded.
-- the help, built by Ask & Answer, with its question box first, and an ask box on the home page that takes a
-  question there. The release is pinned in `ask.lock.json` and fetched from the site's `ask_base`, each
-  file checked against the lock. `sos site --no-ask` builds without it (a fork, say): the gallery and simulator stay,
-  and Help links open the docs on GitHub
-- **Suggest a dataset,** a form that posts a link, its licence and what it would show to the site's own
-  `/api/suggest` (design/v0/v0.6.0.md)
-- **Counts** of page views, unique visitors and Download clicks, posted to the site's own `/api/hit` when
-  `[site] count` is on. The pages set no cookie (design/v0/v0.7.0.md)
-
-The pages, their scripts and `sos site` live here. The deployment, with its APIs and live `site.toml`, is in a private
-repo, sos-site, which builds the site from a pinned sos-forge tag (design/v0/v0.9.0.md). `sos site` and
-`sos upload-help` read `./site.toml`. `sos site --serve` rebuilds beside the copy it serves whenever the code, pages,
-docs, `site.toml`, `.env.local` or the `--dist` folder change, unless `--no-reload` (design/v0/v0.9.4.md).
+sos.stevenpenza.com shows the published datasets: a gallery, a simulator that plays each on a virtual sphere, and
+Help built from `docs/` by Ask & Answer. Its pages, their builder and the deployment live in a private repo, sos-site,
+which builds the site from a pinned sos-forge tag (design/v0/v0.9.0.md, v0.9.22.md). From here it takes the datasets'
+release zips, the recipes' dates, the docs Help answers from, `ask.lock.json` and the For visitors lines below.
 
 ## Bundled recipes
 
@@ -132,10 +114,7 @@ cached in `~/.cache/sosforge`, and OpenStreetMap queries are cached for 30 days 
 ```bash
 git config core.hooksPath tools/hooks   # once per clone: blob-size and scope-doc pre-commit gate
 cp .env.example .env.local              # tokens live here (gitignored); `sos` loads it
-pytest                                  # 146 tests, 9 of them in headless Chrome when Playwright is installed
-node --test site/js/*.test.mjs          # simulator logic
-pip install -e ".[browser]"             # once: Playwright, which drives your installed Google Chrome
-python -m pytest tests/test_browser.py  # the built site in headless Chrome, under the deployed CSP
+pytest
 ```
 
 - Commits go straight to `main` with the subject `vX.Y.Z: <one sentence>.`
@@ -161,11 +140,10 @@ python -m pytest tests/test_browser.py  # the built site in headless Chrome, und
   `data-*` tag deploys nothing. Extra lengths are built with `sos build <slug> --seconds N`, bundled by the same
   `sos bundle`, and listed as `lengths = [N, ...]`. For every length and text style other than the standard one,
   `sos bundle` also writes `<version>_web.zip`: a 2048-wide H.264 preview with its `labels.txt`, which the cards and
-  the simulator play. Upload those too. `sos site` refuses to deploy a download, length or preview that its release
-  doesn't hold.
-- **Help's docs reach Ask & Answer only through sos-site's release.** After the site deploys, it runs
-  `sos upload-help` from its checkout of the pinned tag, which uploads that tag's docs with the pinned `corpus.py`
-  and sos-site's upload key. A docs change is live on Help once a version holding it is released here and sos-site
+  the simulator play. Upload those too. sos-site's build refuses to deploy a download, length or preview that its
+  release doesn't hold.
+- **Help's docs reach Ask & Answer only through sos-site's release.** After the site deploys, it uploads the pinned
+  tag's docs with the pinned `corpus.py` and its own upload key. A docs change is live on Help once a version holding it is released here and sos-site
   moves its pin to it.
 - **Moving to another Ask & Answer release** is deliberate, never part of a build: take `corpus.py` from the API's
   `artifacts.base`, check it against the integrity `GET /ask` lists, run

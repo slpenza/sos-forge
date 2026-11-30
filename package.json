@@ -8,7 +8,6 @@
     "docs": [
       "./docs"
     ],
-    "url": "https://sos.stevenpenza.com/help",
-    "head": "./site/help-head.html"
+    "url": "https://sos.stevenpenza.com/help"
   }
 }

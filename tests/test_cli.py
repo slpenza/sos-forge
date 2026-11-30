@@ -96,52 +96,10 @@ def test_codec_flag_parses_to_list():
     assert cli._opts(cli.parser().parse_args(["build", "x"])).codecs is None
 
 
-def test_site_and_bundle_commands(tmp_path, monkeypatch, capsys):
-    """Checks sos site passes the Ask & Answer base from the flag or $SOSFORGE_ASK_BASE (leaving site.toml's to build_site), an empty one for --no-ask, and checks downloads unless told not to, and a bundle runs from the CLI. Covers cmd_site's wiring and cmd_bundle; build_site itself is tested in test_site.py and serving is exercised manually."""
-    from test_site import make_dataset
-    from sosforge import site
-    seen = []
-    monkeypatch.setattr(site, "build_site", lambda cfg, out, **kw: (seen.append(kw), {"datasets": []})[1])
-    monkeypatch.setenv("SOSFORGE_ASK_BASE", "https://env.example")
-    assert cli.main(["site", "--out", str(tmp_path / "s")]) == 0
-    assert cli.main(["site", "--out", str(tmp_path / "s"), "--ask-base", "https://flag.example", "--no-check-downloads"]) == 0
-    assert cli.main(["site", "--out", str(tmp_path / "s"), "--no-ask"]) == 0
-    assert [(k["ask_base"], k["check_downloads"]) for k in seen] == [
-        ("https://env.example", True), ("https://flag.example", False), ("", True)]
+def test_bundle_command(tmp_path, capsys):
+    """Checks sos bundle prints each zip it writes and exits 2 for a slug with no built folders. Covers cmd_bundle and main's error path; bundle() itself is tested in test_bundle.py."""
+    from test_bundle import make_dataset
     make_dataset(tmp_path / "dist" / "tiny")
     assert cli.main(["bundle", "tiny", "--dist", str(tmp_path / "dist")]) == 0
     assert capsys.readouterr().out.strip().endswith("tiny_256x128.zip")
     assert cli.main(["bundle", "nothing", "--dist", str(tmp_path / "dist")]) == 2
-
-
-def test_local_servers_use_sos_forges_ports():
-    """Checks sos site --serve defaults to 8040, in sos-forge's block 8040-8049 from stevenpenza.com's port plan. Covers parser's port default; the server binding that port is exercised by hand."""
-    assert cli.parser().parse_args(["site", "--serve"]).serve == 8040
-
-
-def test_site_argv_rebuilds_every_option():
-    """Checks the preview's rebuild command carries every option of `sos site` except where it builds to and serving, by setting each option the parser has and parsing the rebuild's command line back, so an option added later without a rebuild flag fails here; and that both servers parse --no-reload. Covers site_argv against parser; running the rebuild is covered by test_reload.py through rebuild()."""
-    import argparse
-    import sys
-    from pathlib import Path
-    site = next(a for a in cli.parser()._actions if isinstance(a, argparse._SubParsersAction)).choices["site"]
-    own = {"help", "out", "serve", "no_reload"}
-    argv = ["-v", "site", "--out", "served", "--serve", "8040"]
-    for a in site._actions:
-        if a.dest in own:
-            continue
-        if isinstance(a, argparse._StoreTrueAction):
-            argv.append(a.option_strings[-1])
-        elif isinstance(a, argparse._AppendAction):
-            argv += [a.option_strings[-1], f"{a.dest}-1", a.option_strings[-1], f"{a.dest}-2"]
-        else:
-            argv += [a.option_strings[-1], f"{a.dest}-value"]
-    args = cli.parser().parse_args(argv)
-    rebuild = cli.site_argv(args, Path("served.next"))
-    assert rebuild[:3] == [sys.executable, "-m", "sosforge.cli"]
-    again = cli.parser().parse_args(rebuild[3:])
-    assert again.out == "served.next" and again.serve is None and again.verbose is True
-    for a in site._actions:
-        if a.dest not in own:
-            assert getattr(again, a.dest) == getattr(args, a.dest), a.dest
-    assert cli.parser().parse_args(["site", "--serve", "--no-reload"]).no_reload is True

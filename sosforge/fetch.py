@@ -81,7 +81,7 @@ def _urlopen(url: str, *, data: bytes | None = None, headers: dict | None = None
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    """A redirect handler that refuses to follow, so the caller sees the 3xx and its Location. Tested indirectly by test_site.py::test_release_assets_are_fetched_and_cached through a stub; live redirects are exercised by site builds."""
+    """A redirect handler that refuses to follow, so the caller sees the 3xx and its Location. Tested by sos-site's test_site.py::test_release_assets_are_fetched_and_cached through a stub; live redirects are exercised by site builds."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         """Decline the redirect so urllib raises it as an HTTPError. Not tested directly; exercised by live site builds."""
@@ -89,7 +89,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def redirect_location(url: str, headers: dict | None = None, timeout: float = 60.0) -> str | None:
-    """Request a URL without following redirects and return the Location of a 3xx, or None when it answers directly. Tested through a stub in test_site.py::test_release_assets_are_fetched_and_cached; live GitHub redirects are exercised by site builds."""
+    """Request a URL without following redirects and return the Location of a 3xx, or None when it answers directly. Tested through a stub in sos-site's test_site.py::test_release_assets_are_fetched_and_cached; live GitHub redirects are exercised by site builds."""
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **(headers or {})})
     try:
         with urllib.request.build_opener(_NoRedirect).open(req, timeout=timeout):

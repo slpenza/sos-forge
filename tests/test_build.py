@@ -10,7 +10,7 @@ from conftest import earth_png, gpx_loop, write_recipe
 from sosforge.build import (BuildError, BuildOptions, FrameRenderer, apply_text_style, build, length_tag, make_context,
                             make_layers, prepare_layers, still)
 from sosforge.recipe import RecipeError, load_recipe
-from sosforge.site import bundle
+from sosforge.bundle import bundle
 
 TEXTURE = '''[dataset]
 name = "Tiny Texture"

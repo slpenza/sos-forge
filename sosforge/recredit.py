@@ -12,7 +12,7 @@ from pathlib import Path
 from .build import LICENSE_NOTES, license_note
 from .package import as_of_paragraph
 from .recipe import Recipe, RecipeError
-from .site import readme_lists
+from .bundle import readme_lists
 from .sources import aurora, firms, ghsl, overpass, regions, usgs
 
 # Each source's current credit, matched by a phrase its credit line carries before and after a fix. A credit that
