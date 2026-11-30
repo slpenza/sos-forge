@@ -1,6 +1,4 @@
-"""Tests for sosforge/reload.py: what sos admin and the sos site preview watch, and how each takes up a change."""
-import os
-import sys
+"""Tests for sosforge/reload.py: what the sos site preview watches, and how it takes up a change."""
 import threading
 import time
 
@@ -72,22 +70,6 @@ def test_watch_waits_for_changes_to_settle(tmp_path):
         assert len(calls) == 2, "a failed reaction doesn't end the watch"
     finally:
         stop.set()
-
-
-def test_restart_checks_then_execs(monkeypatch):
-    """Checks a restart that fails the import check changes nothing and doesn't exec; one that passes drops the .env.local variables, sets the kept ones and execs the same interpreter with the same command line; and that importable() passes the checkout's modules and refuses a broken one. Covers restart and importable with a fake exec; the real exec is exercised by hand."""
-    monkeypatch.setenv("FROM_ENV_LOCAL", "old")
-    monkeypatch.delenv(reload.TOKEN_ENV, raising=False)
-    execs = []
-    assert reload.restart(["FROM_ENV_LOCAL"], {reload.TOKEN_ENV: "t"}, check=lambda: False,
-                          execv=lambda *a: execs.append(a)) is False
-    assert execs == [] and os.environ["FROM_ENV_LOCAL"] == "old" and reload.TOKEN_ENV not in os.environ
-    assert reload.restart(["FROM_ENV_LOCAL"], {reload.TOKEN_ENV: "t"}, check=lambda: True,
-                          execv=lambda *a: execs.append(a)) is True
-    assert execs == [(sys.executable, [sys.executable, *sys.orig_argv[1:]])]
-    assert "FROM_ENV_LOCAL" not in os.environ and os.environ[reload.TOKEN_ENV] == "t"
-    assert reload.importable() is True
-    assert reload.importable("sosforge.no_such_module") is False
 
 
 def test_rebuild_swaps_only_a_finished_build(tmp_path):

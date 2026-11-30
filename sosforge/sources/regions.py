@@ -24,7 +24,7 @@ NATURAL_EARTH = {
 }
 OWID_URL = "https://ourworldindata.org/grapher/{slug}.csv?v=1&csvType=full&useColumnShortNames=true"
 OWID_META = "https://ourworldindata.org/grapher/{slug}.metadata.json?v=1&csvType=full&useColumnShortNames=true"
-# The credits these sources write, named so sosforge/noaa.py's TERMS can be tested against them.
+# The credits these sources write, named so other code can match them.
 NATURAL_EARTH_CREDIT = "Natural Earth (public domain)"
 OWID_CREDIT = "Our World in Data (CC BY 4.0)"
 

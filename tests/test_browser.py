@@ -33,7 +33,7 @@ except ImportError:
     pytest.skip("Playwright is not installed (pip install -e '.[browser]')", allow_module_level=True)
 
 sys.path.insert(0, str(site.REPO_ROOT / "tools"))
-from smoke import download_urls, preview_paths, uncounted, watch  # noqa: E402
+from pagecheck import download_urls, preview_paths, uncounted, watch  # noqa: E402
 
 CONFIG = '''[site]
 domain = "test.example"
@@ -187,7 +187,7 @@ def open_page(browser, origin, path):
 
 
 def test_watch_catches_errors(browser, origin):
-    """Checks the problem watcher records a script error, a CSP violation and a missing same-origin file, so a clean page means clean. Covers tools/smoke.py watch; this test is not itself tested."""
+    """Checks the problem watcher records a script error, a CSP violation and a missing same-origin file, so a clean page means clean. Covers tools/pagecheck.py watch; this test is not itself tested."""
     page, problems = open_page(browser, origin, "/404.html")
     page.evaluate("""() => { setTimeout(() => { throw new Error('boom'); });
         const s = document.createElement('script'); s.src = 'https://example.com/x.js'; document.body.append(s);
@@ -521,7 +521,7 @@ def test_counts_views_and_downloads(browser, origin):
 
 
 def test_checks_are_not_counted(browser, origin):
-    """Checks a page the smoke check opens, with counting on, sends its view but has it answered in the browser, so it never reaches the counter and nothing fails. Covers tools/smoke.py uncounted; this test is not itself tested."""
+    """Checks a page a check opens, with counting on, sends its view but has it answered in the browser, so it never reaches the counter and nothing fails. Covers tools/pagecheck.py uncounted; this test is not itself tested."""
     page = browser.new_page()
     problems = watch(page, origin)
     uncounted(page)
@@ -537,7 +537,7 @@ def test_checks_are_not_counted(browser, origin):
 
 
 def test_download_urls_cover_every_choice(origin):
-    """Checks the smoke check's lists cover each dataset's own downloads, every length in both text styles, and every version's preview and labels, all of which the built site serves. Covers tools/smoke.py download_urls and preview_paths; this test is not itself tested."""
+    """Checks the lists a check fetches cover each dataset's own downloads, every length in both text styles, and every version's preview and labels, all of which the built site serves. Covers tools/pagecheck.py download_urls and preview_paths; this test is not itself tested."""
     import urllib.request
     with urllib.request.urlopen(origin + "/datasets.json") as r:
         manifest = json.load(r)
@@ -656,154 +656,3 @@ def test_simulator_plays_a_360_video(browser, origin, tmp_path):
     assert "as H.264" in page.inner_text("#status") and hits == []
     assert problems == [], problems
     page.close()
-
-
-def test_admin_sends_a_test(browser, tmp_path):
-    """Checks sos admin's page in Chrome: an opened draft offers "Send a test to" the test address beside the real send, which stays off while replies wouldn't be stored; the test sends the edited email to the test address only, says nothing was filed, and leaves the editor open; and without a test address the button is off. Covers admin.html's editor over the real server with fake ports; real SES delivery is checked by hand."""
-    from sosforge import noaa
-    from sosforge.admin import Admin, Config, serve as serve_admin
-    from test_admin import Fake
-    from test_noaa import SITE
-    (tmp_path / "site.toml").write_text(SITE)
-    fake = Fake()
-    admin = Admin(Config(address="sos@example.org", name="Pat Maker", bucket="b", prefix="mail/sos/",
-                         domain="sos.example.org", site_toml=tmp_path / "site.toml", test_to="tester@example.net"), fake.ports())
-    srv = serve_admin(admin, 0)
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
-    try:
-        url = f"http://127.0.0.1:{srv.server_address[1]}"
-        page, problems = open_page(browser, url, "/")
-        page.click("#ds-gr button:has-text('Draft a submission')")
-        page.wait_for_selector("#body-gr")
-        body = admin.draft("gr")["body"] + "\nThe 1820s start nearly level."
-        page.fill("#body-gr", body)
-        assert page.is_disabled("#ds-gr button:has-text('Send to sos.support@noaa.gov')")
-        page.click("#ds-gr button:has-text('Send a test to tester@example.net')")
-        page.wait_for_selector("#ds-gr .note:has-text('Test sent to tester@example.net')")
-        assert "still unsent" in page.inner_text("#ds-gr .note") and page.is_visible("#body-gr")
-        assert len(fake.sent) == 1 and fake.sent[0][2:] == (["tester@example.net"], [])
-        assert "nearly level" in fake.sent[0][0].decode()
-        admin.cfg.test_to = ""
-        page.click("#refresh")
-        page.click("#ds-gr button:has-text('Draft a submission')")
-        page.wait_for_selector("#ds-gr button:has-text('Send a test to me')")
-        assert page.is_disabled("#ds-gr button:has-text('Send a test to me')")
-        assert problems == []
-        page.close()
-    finally:
-        srv.shutdown()
-
-
-def test_admin_offers_catalog_link_once_sent(browser, tmp_path):
-    """Checks sos admin's page offers "Record catalog link" only once a dataset has a thread, and "Change catalog link" wherever a link is already recorded: none on an unsent dataset, then the button once its stored copy arrives. Covers admin.html's section over the real server with fake ports; recording a link is tested by test_admin.py."""
-    from datetime import datetime, timezone
-
-    from sosforge.admin import Admin, Config, serve as serve_admin
-    from test_admin import Fake
-    from test_noaa import SITE, raw
-    (tmp_path / "site.toml").write_text(SITE)
-    fake = Fake()
-    admin = Admin(Config(address="sos@example.org", name="Pat Maker", bucket="b", prefix="mail/sos/",
-                         domain="sos.example.org", site_toml=tmp_path / "site.toml"), fake.ports())
-    srv = serve_admin(admin, 0)
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
-    try:
-        page, problems = open_page(browser, f"http://127.0.0.1:{srv.server_address[1]}", "/")
-        page.wait_for_selector("#ds-gr button:has-text('Draft a submission')")
-        assert page.locator("#ds-gr button:has-text('catalog link')").count() == 0
-        assert page.locator("#ds-aurora button").all_inner_texts() == ["Draft a submission", "Change catalog link"]
-        fake.mail["mail/sos/1"] = raw("Pat Maker <sos@example.org>", "Dataset for the SOS Data Catalog: Getting Richer",
-                                      datetime(2026, 11, 27, tzinfo=timezone.utc), "<a@example.org>", dataset="gr")
-        page.click("#refresh")
-        page.wait_for_selector("#ds-gr button:has-text('Record catalog link')")
-        assert page.locator("#ds-gr button").all_inner_texts() == ["Draft a reply", "Record catalog link"]
-        assert problems == []
-        page.close()
-    finally:
-        srv.shutdown()
-
-
-def test_admin_follows_a_restart_but_not_over_a_draft(browser, tmp_path):
-    """Checks sos admin's page in Chrome reloads itself when the server's build changes, as after it restarts itself, keeping the same token; and that with a draft open it shows the updated notice and keeps the draft until it's cancelled, then reloads. Covers admin.html's build poll over the real server with fake ports, changing srv.build in place of a restart; the restart is tested by test_reload.py."""
-    from sosforge.admin import Admin, Config, serve as serve_admin
-    from test_admin import Fake
-    from test_noaa import SITE
-    (tmp_path / "site.toml").write_text(SITE)
-    admin = Admin(Config(address="sos@example.org", name="Pat Maker", bucket="b", prefix="mail/sos/",
-                         domain="sos.example.org", site_toml=tmp_path / "site.toml"), Fake().ports())
-    srv = serve_admin(admin, 0, build="b1")
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
-    try:
-        page, problems = open_page(browser, f"http://127.0.0.1:{srv.server_address[1]}", "/")
-        page.wait_for_selector("#ds-gr button:has-text('Draft a submission')")
-        page.evaluate("window.notReloaded = true")
-        srv.build = "b2"
-        page.wait_for_function("() => window.notReloaded === undefined && BUILD === 'b2'", timeout=10000)
-        page.wait_for_selector("#ds-gr button:has-text('Draft a submission')")
-        assert page.evaluate("TOKEN") == srv.token and page.is_hidden("#updated")
-        page.click("#ds-gr button:has-text('Draft a submission')")
-        page.wait_for_selector("#body-gr")
-        page.fill("#body-gr", "a draft in progress")
-        page.evaluate("window.notReloaded = true")
-        srv.build = "b3"
-        page.wait_for_selector("#updated", state="visible", timeout=10000)
-        page.wait_for_timeout(3500)   # one more poll: still not reloaded over the draft
-        assert page.evaluate("window.notReloaded") is True and page.input_value("#body-gr") == "a draft in progress"
-        page.click("#ds-gr button:has-text('Cancel')")
-        page.wait_for_function("() => window.notReloaded === undefined && BUILD === 'b3'", timeout=10000)
-        assert problems == []
-        page.close()
-    finally:
-        srv.shutdown()
-
-
-def test_admin_checks_for_mail_and_spares_an_open_draft(browser, tmp_path):
-    """Checks sos admin's page says when it last checked, and that Refresh and its own check each minute bring new mail into every dataset except one whose draft is open, which keeps its text and notes the new mail until the draft is cancelled; and that the catalog link form can be cancelled. Covers admin.html's load, render and redraw over the real server with fake ports, with Chrome's clock run forward for the minute's check; the visibility rule is exercised by hand."""
-    from datetime import datetime, timezone
-
-    from sosforge.admin import Admin, Config, serve as serve_admin
-    from test_admin import Fake
-    from test_noaa import SITE, raw
-    (tmp_path / "site.toml").write_text(SITE)
-    fake = Fake()
-    admin = Admin(Config(address="sos@example.org", name="Pat Maker", bucket="b", prefix="mail/sos/",
-                         domain="sos.example.org", site_toml=tmp_path / "site.toml"), fake.ports())
-    srv = serve_admin(admin, 0)
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
-
-    def stored(n, slug):
-        """A stored copy of a submission for slug, as the receipt rule keeps it. Helper; not itself tested."""
-        return raw("Pat Maker <sos@example.org>", f"Dataset for the SOS Data Catalog: {slug}",
-                   datetime(2026, 11, 27, 12, n, tzinfo=timezone.utc), f"<m{n}@example.org>", dataset=slug)
-
-    try:
-        url = f"http://127.0.0.1:{srv.server_address[1]}"
-        page = browser.new_page(viewport={"width": 1280, "height": 900})
-        page.clock.install()
-        problems = watch(page, url)
-        page.goto(url + "/", wait_until="networkidle")
-        page.wait_for_selector("#checked:has-text('Checked ')")
-        assert page.inner_text("#refresh") == "Refresh"
-        page.click("#ds-gr button:has-text('Draft a submission')")
-        page.wait_for_selector("#body-gr")
-        page.fill("#body-gr", "a draft in progress")
-        fake.mail["mail/sos/1"], fake.mail["mail/sos/2"] = stored(1, "gr"), stored(2, "aurora")
-        page.click("#refresh")
-        page.wait_for_selector("#ds-aurora ul.thread li")
-        assert page.input_value("#body-gr") == "a draft in progress", "the open draft is left as it was"
-        assert page.is_visible("#ds-gr .newmail") and page.locator("#ds-gr ul.thread li").count() == 0
-        page.click("#ds-gr button:has-text('Cancel')")
-        page.wait_for_selector("#ds-gr ul.thread li")
-        assert page.locator("#ds-gr .newmail").count() == 0
-        assert page.locator("#ds-gr button").all_inner_texts() == ["Draft a reply", "Record catalog link"]
-        fake.mail["mail/sos/3"] = stored(3, "aurora")
-        page.clock.fast_forward(61000)   # the page's own check, a minute on
-        page.wait_for_function("() => document.querySelectorAll('#ds-aurora ul.thread li').length === 2")
-        page.click("#ds-aurora button:has-text('Change catalog link')")
-        page.wait_for_selector("#catalog-aurora")
-        page.click("#ds-aurora button:has-text('Cancel')")
-        page.wait_for_selector("#catalog-aurora", state="detached")
-        assert problems == []
-        page.close()
-    finally:
-        srv.shutdown()

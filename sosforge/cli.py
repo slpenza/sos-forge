@@ -16,7 +16,7 @@ from .envfile import load_env_file
 from .recipe import RecipeError, default_search_paths, slugify
 
 LOG = logging.getLogger("sosforge")
-LOADED_ENV: list[str] = []   # the variables main() took from ./.env.local, which a restart or rebuild reads again
+LOADED_ENV: list[str] = []   # the variables main() took from ./.env.local, which a rebuild reads again
 
 TEMPLATE = '''# sos-forge recipe. Preview:  sos build {slug} --preview     Full size:  sos build {slug}
 # Schema: docs/recipe-reference.md
@@ -168,7 +168,7 @@ def site_argv(args, out: Path) -> list[str]:
 
 
 def cmd_site(args) -> int:
-    """Build the sos.stevenpenza.com site into a folder, optionally serving it locally and rebuilding it beside the served copy whenever its code, settings or datasets change. Tested by test_site.py::test_build_site_end_to_end through build_site() and test_reload.py through rebuild(); serving is exercised manually."""
+    """Build the site a site.toml describes into a folder, optionally serving it locally and rebuilding it beside the served copy whenever its code, settings or datasets change. Tested by test_site.py::test_build_site_end_to_end through build_site() and test_reload.py through rebuild(); serving is exercised manually."""
     from . import reload
     from .site import build_site
     out = Path(args.out)
@@ -193,26 +193,6 @@ def cmd_upload_help(args) -> int:
     """Upload the help docs to Ask & Answer with the pinned corpus.py and the key in $ASK_UPLOAD_KEY, as a release does. Tested by test_site.py::test_upload_help_uses_the_pinned_corpus through upload_help(); the CLI wrapper runs in tools/release.sh."""
     from .site import load_config, upload_help
     upload_help(args.ask_base or os.environ.get("SOSFORGE_ASK_BASE") or load_config(Path(args.config))["ask_base"])
-    return 0
-
-
-def cmd_admin(args) -> int:
-    """Serve the local admin page for submitting published datasets to NOAA and reading their replies until Ctrl-C, restarting itself in place, with the same page token, whenever its code or .env.local changes. Tested by test_admin.py through Admin and serve() and test_reload.py through restart(); the command wrapper and the aws CLI ports are exercised manually."""
-    from . import reload
-    from .admin import Admin, aws_ports, load_config, serve
-    token = os.environ.pop(reload.TOKEN_ENV, None)   # set only by this command's own restart; kept from aws's children
-    cfg = load_config(Path(args.config))
-    # site.toml isn't watched: the page reads its catalog links on each look, and recording one writes it.
-    watched = reload.sources(Path.cwd() / ".env.local")
-    srv = serve(Admin(cfg, aws_ports(cfg)), args.port, token=token, build=reload.fingerprint(watched))
-    if not args.no_reload:
-        reload.watch(watched, lambda: reload.restart(forget=LOADED_ENV, keep={reload.TOKEN_ENV: srv.token}))
-    print(f"NOAA submissions: http://127.0.0.1:{srv.server_address[1]}/  (local only; Ctrl-C to stop"
-          f"{'' if args.no_reload else '; it restarts itself on changes'})", flush=True)
-    try:
-        srv.serve_forever()
-    except KeyboardInterrupt:
-        pass
     return 0
 
 
@@ -267,8 +247,8 @@ def parser() -> argparse.ArgumentParser:
                                                "recipe's as_of, such as \"Mapped as of 22 Nov 2026\"")
     p.set_defaults(fn=cmd_recredit)
     # The live site's settings (site.toml) live in its deployment's private repo, sos-site (design/v0/v0.9.0.md), so
-    # site, upload-help and admin read ./site.toml: run them from that repo.
-    p = sub.add_parser("site", help="build the sos.stevenpenza.com site (gallery, simulator, help, Ask)")
+    # site and upload-help read ./site.toml: run them from that repo.
+    p = sub.add_parser("site", help="build the site a site.toml describes (gallery, simulator, help, Ask)")
     p.add_argument("--config", default="site.toml", help="the site's settings (default ./site.toml)")
     p.add_argument("--out", default="build/site")
     p.add_argument("--dist", help="use built dataset folders from here instead of release downloads")
@@ -290,13 +270,6 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--config", default="site.toml", help="the site's settings (default ./site.toml)")
     p.add_argument("--ask-base", help="Ask & Answer API base (default $SOSFORGE_ASK_BASE, then site.toml's ask_base)")
     p.set_defaults(fn=cmd_upload_help)
-    p = sub.add_parser("admin", help="the local page for submitting published datasets to NOAA and keeping their replies")
-    p.add_argument("--config", default="site.toml", help="the site's settings (default ./site.toml)")
-    p.add_argument("--port", type=int, default=8041,
-                   help="the local port (default 8041, in sos-forge's block 8040-8049; sos site --serve uses 8040)")
-    p.add_argument("--no-reload", action="store_true",
-                   help="keep running this version instead of restarting itself when its code or .env.local changes")
-    p.set_defaults(fn=cmd_admin)
     return ap
 
 

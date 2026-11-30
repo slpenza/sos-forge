@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from sosforge import noaa, site
+from sosforge import site
 from sosforge.encode import find_ffmpeg
 from sosforge.recipe import RecipeError
 
@@ -368,11 +368,8 @@ def test_build_site_end_to_end(tmp_path):
     assert d["dates"] == "Spring 2026" and d["sources"] == [] and d["lengths"][0]["default"]
     assert d["slug"] == "tiny" and d["downloads"][0]["url"] == "https://github.com/slpenza/sos-forge/releases/download/v0.1.0/tiny.zip"
     assert json.loads((out / "datasets.json").read_text()) == manifest
-    # The NOAA draft reads this manifest as built, not a hand-written copy of it (v0.9.16): tiny ships labels.txt with
-    # no labels choice, the shape whose dataset-level `labels` path the draft once read as a zip.
+    # tiny ships labels.txt with no labels choice: the dataset-level `labels` path is the preview's text, not a zip.
     assert d["labels"] == "datasets/tiny/labels.txt" and d["lengths"][0]["labels"] is None
-    assert noaa.draft_failures(manifest["datasets"], "https://d") == []
-    assert f"- Movie: {d['downloads'][0]['url']}" in noaa.draft(d, "https://d", {"name": "N"})["body"]
     assert isinstance(json.loads((out / "changes.json").read_text())["versions"], list)
     assert json.loads((out / "config.json").read_text()) == {"askProjects": ["sos"], "count": False, "askBase": base}
     seen = json.loads((out / "help" / "index.html").read_text())

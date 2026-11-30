@@ -44,30 +44,15 @@ README has the exact commands and checksums).
   question there. The release is pinned in `ask.lock.json` and fetched from the site's `ask_base`, each
   file checked against the lock. `sos site --no-ask` builds without it (a fork, say): the gallery and simulator stay,
   and Help links open the docs on GitHub
+- **Suggest a dataset,** a form that posts a link, its licence and what it would show to the site's own
+  `/api/suggest` (design/v0/v0.6.0.md)
+- **Counts** of page views, unique visitors and Download clicks, posted to the site's own `/api/hit` when
+  `[site] count` is on. The pages set no cookie (design/v0/v0.7.0.md)
 
-- **Suggest a dataset,** a form that sends a link, its licence and what it would show to the maintainer's mailbox
-  through a small API on the site's own address, behind a honeypot and rate limits
-  (design/v0/v0.6.0.md; `sos admin` switches whether they go there or to a
-  test address, design/v0/v0.7.2.md)
-
-- **Counts** of page views, unique visitors and Download clicks, when `[site] count` is on. The deployment's counter
-  files them with stevenpenza.com's shared visits module: daily totals, each browser counted once a day by a salted
-  hash kept under two days, every browser alike, and never the owner's marked browser. The pages set no cookie.
-  Every five minutes a Lambda publishes them as `status/sos.json` for stevenpenza.com's dashboard (design/v0/v0.7.0.md)
-
-The site's pages, their scripts and `sos site` live here. Its deployment doesn't: the CDK stack and its API, the live
-`site.toml` and the release that deploys it are in a private repo, sos-site, which builds the site from a pinned
-sos-forge tag (design/v0/v0.9.0.md). `sos site`, `sos upload-help` and `sos admin` read `./site.toml`, so run them
-from there.
-
-Neither local server needs restarting by hand (design/v0/v0.9.4.md). `sos site --serve` rebuilds beside the copy it
-serves whenever the checkout's code, pages or docs, `site.toml`, `.env.local` or the `--dist` folder change, then swaps
-the new build in. `sos admin` restarts itself in place when its code or `.env.local` changes, keeping its port and its
-page's token, and the open page reloads to follow unless a draft is open. A change whose code doesn't import is
-logged and skipped, so the running version stays up. `--no-reload` turns either off.
-
-Every animation also carries `labels.txt`, one line of text per frame. SOS can draw it as fixed labels around the
-sphere: set `[hud] mode = "labels"`, or switch them on from the iPad.
+The pages, their scripts and `sos site` live here. The deployment, with its APIs and live `site.toml`, is in a private
+repo, sos-site, which builds the site from a pinned sos-forge tag (design/v0/v0.9.0.md). `sos site` and
+`sos upload-help` read `./site.toml`. `sos site --serve` rebuilds beside the copy it serves whenever the code, pages,
+docs, `site.toml`, `.env.local` or the `--dist` folder change, unless `--no-reload` (design/v0/v0.9.4.md).
 
 ## Bundled recipes
 
@@ -133,6 +118,8 @@ custom layers in a `recipe.py`.
 
   Both are yuv420p with no B-frames, a keyframe every second, and `+faststart`. Use `--codec mpeg4` to build only
   one, or set `[encode] codecs` in a recipe.
+- **SOS labels.** Every animation also carries `labels.txt`, one line of text per frame. SOS can draw it as fixed
+  labels around the sphere: set `[hud] mode = "labels"`, or switch them on from the iPad.
 
 ## Credits and licences
 
@@ -149,7 +136,6 @@ pytest                                  # 146 tests, 9 of them in headless Chrom
 node --test site/js/*.test.mjs          # simulator logic
 pip install -e ".[browser]"             # once: Playwright, which drives your installed Google Chrome
 python -m pytest tests/test_browser.py  # the built site in headless Chrome, under the deployed CSP
-python tools/smoke.py https://sos.stevenpenza.com   # the live site: clean pages, every download answers
 ```
 
 - Commits go straight to `main` with the subject `vX.Y.Z: <one sentence>.`
@@ -181,29 +167,8 @@ python tools/smoke.py https://sos.stevenpenza.com   # the live site: clean pages
   `sos upload-help` from its checkout of the pinned tag, which uploads that tag's docs with the pinned `corpus.py`
   and sos-site's upload key. A docs change is live on Help once a version holding it is released here and sos-site
   moves its pin to it.
-- **The architecture chart** for stevenpenza.com's owner page is drawn and uploaded by sos-site's release.
 - **Moving to another Ask & Answer release** is deliberate, never part of a build: take `corpus.py` from the API's
   `artifacts.base`, check it against the integrity `GET /ask` lists, run
   `python3 corpus.py --project . --lock <ask_base>`, and commit the new `ask.lock.json` with the version that moves.
-- **Submitting a dataset to NOAA's SOS Data Catalog** happens on `sos admin`, a page served only on 127.0.0.1:8041
-  with your own AWS login, through the aws CLI.
-  - **Drafts:** "Draft a submission" drafts a short email from the live `datasets.json`: the description, the credits,
-    each source's licence terms, and the recommended length's zips with their format. A source whose terms it doesn't
-    know leaves a `[[...]]` line that holds the send until you replace it. Then it goes to `sos.support@noaa.gov`
-    through SES.
-  - **The record:** each email goes with a copy to the sending address. The page files that copy and every reply
-    under its dataset, from the S3 prefix where that address's receipt rule stores its mail.
-  - **Checking:** the page checks for new mail every minute while it's on screen, Refresh checks at once, and the
-    header says when it last checked. An open draft or catalog link is never redrawn; a note says new mail is waiting.
-  - **Safety:** sending stays off until such a rule exists, so a reply can't be lost. The page can only write to
-    NOAA's address, or to your own test address.
-  - **A test first:** "Send a test to …" sends the same email to the address in `SOSFORGE_TEST_TO` instead of NOAA,
-    marked as a test and without the copy, so nothing is filed and the dataset stays unsent (design/v0/v0.7.3.md).
-  - **Settings:** in `.env.local`, which git ignores: `SOSFORGE_ADMIN_FROM`, `SOSFORGE_ADMIN_NAME`,
-    `SOSFORGE_MAIL_BUCKET` and `SOSFORGE_MAIL_PREFIX`, and optionally `SOSFORGE_TEST_TO`. A change to it takes
-    effect by itself, as `sos admin` restarts to read it.
-  - **Acceptance:** when NOAA accepts a dataset, "Record catalog link" writes `noaa_catalog = "<its catalog page>"`
-    into sos-site's `site.toml`. Commit that there, and the card links it. The button appears once the dataset has
-    a thread. The correspondence never enters a repo.
 
 MIT licence. Built for NOAA SOS sites, museums and science centres.

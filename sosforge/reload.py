@@ -1,8 +1,7 @@
-"""Keeping `sos admin` and `sos site --serve` current without a manual restart (design/v0/v0.9.4.md).
-Each watches what it was started from: the checkout's code, pages and docs, the .env.local it read and, for the
-preview, its site.toml and the dataset folder it builds from. Once they change and then hold still for a moment,
-`sos admin` restarts itself in place (the same process, port and page token), and the preview builds beside the site
-it is serving and swaps the new one in, so it keeps answering through the build's minute.
+"""Keeping `sos site --serve` current without a manual restart (design/v0/v0.9.4.md).
+It watches what it was started from: the checkout's code, pages and docs, the .env.local it read, its site.toml and
+the dataset folder it builds from. Once they change and then hold still for a moment, the preview builds beside the
+site it is serving and swaps the new one in, so it keeps answering through the build's minute.
 """
 from __future__ import annotations
 
@@ -10,17 +9,14 @@ import hashlib
 import logging
 import os
 import shutil
-import subprocess
-import sys
 import threading
 from pathlib import Path
 from typing import Callable, Iterable
 
 LOG = logging.getLogger(__name__)
 REPO_ROOT = Path(__file__).resolve().parents[1]
-# What the admin page and a site build are made from in the checkout. build/, dist/, tests/ and caches are left out.
+# What a site build is made from in the checkout. build/, dist/, tests/ and caches are left out.
 SOURCES = ("sosforge", "site", "docs", "design", "recipes", "ask.lock.json", "package.json", "pyproject.toml")
-TOKEN_ENV = "SOSFORGE_ADMIN_RESTART_TOKEN"   # carries sos admin's page token across its own restart, then is dropped
 
 
 def sources(*extra: Path | str | None) -> list[Path]:
@@ -83,32 +79,6 @@ def watch(paths: list[Path], on_change: Callable[[], object], interval: float = 
     thread = threading.Thread(target=run, name="sos-reload", daemon=True)
     thread.start()
     return thread
-
-
-def importable(modules: str = "sosforge.cli, sosforge.admin") -> bool:
-    """Return whether the checkout's code imports in a fresh interpreter, logging the error when it doesn't, so a broken change never replaces a working server. Tested by test_reload.py::test_restart_checks_then_execs."""
-    r = subprocess.run([sys.executable, "-c", f"import {modules}"], capture_output=True, text=True)
-    if r.returncode:
-        LOG.error("the changed code doesn't import: %s", (r.stderr.strip().splitlines() or ["no error text"])[-1])
-    return r.returncode == 0
-
-
-def restart(forget: Iterable[str] = (), keep: dict[str, str] | None = None, check: Callable[[], bool] = importable,
-            execv: Callable = os.execv) -> bool:
-    """Replace this process with a fresh run of its own command line once the new code imports, keeping its process ID for whatever started it, dropping the variables .env.local set (forget) so they're read again, and setting keep's. Tested by test_reload.py::test_restart_checks_then_execs with a fake exec; the real exec is exercised by hand."""
-    if not check():
-        LOG.error("not restarting; still running the previous version")
-        return False
-    for name in forget:
-        os.environ.pop(name, None)
-    os.environ.update(keep or {})
-    LOG.info("restarting with the changed code")
-    for handler in logging.getLogger().handlers:
-        handler.flush()
-    sys.stdout.flush()
-    sys.stderr.flush()
-    execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])
-    return True
 
 
 def rebuild(build: Callable[[Path], bool], out: Path) -> bool:
