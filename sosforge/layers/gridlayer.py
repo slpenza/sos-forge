@@ -9,7 +9,7 @@ from ..checks import Check
 from ..colormaps import colormap
 from ..density import spherical_gaussian
 from ..grid import lon_lat_axes
-from ..legend import Legend, scale01
+from ..legend import Legend, legend_points, scale01
 from ..recipe import REQUIRED, RecipeError
 from ..registry import register_layer
 from ..sources import load_source
@@ -92,8 +92,7 @@ class GridLayer(Layer):
         self.times = {k: datetime.fromisoformat(v) for k, v in self.meta["times"].items()}
         self.legend = None
         if o["legend"]:
-            anchors = o["legend_anchors"] if o["legend_anchors"] is not None else self.ctx.recipe.hud["anchors"]
-            self.legend = Legend(self.ctx.width, self.ctx.height, anchors, o["legend_lat"], cmap=o["colormap"],
+            self.legend = Legend(self.ctx.width, self.ctx.height, legend_points(o, self.ctx.recipe.hud), cmap=o["colormap"],
                                  title=o["legend_title"], fmt=o["legend_format"], lo=self.meta["vmin"],
                                  hi=self.meta["vmax"], log=o["scale"] == "log")
 

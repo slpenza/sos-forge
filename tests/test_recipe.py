@@ -40,6 +40,8 @@ def test_load_recipe_defaults_and_assets(tmp_path):
     ('[dataset]\nname="x"\n[encode]\ncodecs=[]\n[[layers]]\ntype="basemap"\ncolor="#000000"', "codecs must be"),
     ('[dataset]\nname="x"\n[encode]\nbitrate="10M"\n[[layers]]\ntype="basemap"\ncolor="#000000"', "at least 25M"),
     ('[dataset]\nname="x"\n[hud]\nmode="both"\n[[layers]]\ntype="basemap"\ncolor="#000000"', "mode must be"),
+    ('[dataset]\nname="x"\n[hud]\nanchors=[[10, 20, 30]]\n[[layers]]\ntype="basemap"\ncolor="#000000"', "lon, lat\\] pairs"),
+    ('[dataset]\nname="x"\n[hud]\nanchors=["Pacific"]\n[[layers]]\ntype="basemap"\ncolor="#000000"', "lon, lat\\] pairs"),
     ('[dataset]\nname="x"\n[playlist]\nlabel="x.txt"\n[[layers]]\ntype="basemap"\ncolor="#000000"', "generated from \\[hud\\] mode"),
 ])
 def test_unknown_keys_suggest_fix(tmp_path, snippet, msg):

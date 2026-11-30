@@ -1,4 +1,4 @@
-"""Presenter HUD: a templated title/subtitle/progress panel, optionally with an icon, repeated at anchor longitudes.
+"""Presenter HUD: a templated title/subtitle/progress panel, optionally with an icon, repeated at its anchors.
 
 Templates are Python format strings over per-frame values (timeline + layers + recipe hooks), for example
 "{date:%B %Y}" or "{count:,} places".  Font sizes are fitted once from sampled frames so text never jumps.
@@ -41,6 +41,11 @@ def load_font(weight: str, size: float, override: str | None = None) -> ImageFon
     return ImageFont.load_default(size=size)
 
 
+def anchor_points(anchors, lat: float) -> list[tuple[float, float]]:
+    """Return each anchor as (lon, lat): a bare longitude sits at the given latitude, a [lon, lat] pair at its own. Tested by test_hud.py::test_anchor_pairs_place_each_panel."""
+    return [(float(a[0]), float(a[1])) if isinstance(a, (list, tuple)) else (float(a), float(lat)) for a in anchors]
+
+
 def render_template(template: str, values: dict) -> str:
     """Format a HUD template against frame values, naming the missing key and the available ones on error. Tested by test_hud.py::test_template_errors_name_missing_key."""
     try:
@@ -51,12 +56,14 @@ def render_template(template: str, values: dict) -> str:
 
 
 class HudRenderer:
-    """Draws the per-frame panel and composites it at every anchor longitude. Tested by test_hud.py."""
+    """Draws the per-frame panel and composites it at every anchor. Tested by test_hud.py."""
 
     def __init__(self, width: int, height: int, spec: dict, samples: list[dict]):
-        """Size the panel from the output width, fit fonts to the widest sampled strings and precompute placements. Tested by test_hud.py::test_fonts_fit_and_scale_with_resolution."""
+        """Size the panel from the output width at its most poleward anchor, fit fonts to the widest sampled strings and precompute placements. Tested by test_hud.py::test_fonts_fit_and_scale_with_resolution."""
         self.width, self.height, self.spec = width, height, spec
-        self.panel_w, self.panel_h = panel_pixels(width, spec["lat"], spec["width_deg"], spec["height_deg"])
+        self.points = anchor_points(spec["anchors"], spec["lat"])
+        densest = max((la for _, la in self.points), key=abs, default=float(spec["lat"]))
+        self.panel_w, self.panel_h = panel_pixels(width, densest, spec["width_deg"], spec["height_deg"])
         self.ss_w, self.ss_h = self.panel_w * SUPERSAMPLE, self.panel_h * SUPERSAMPLE
         p = self.ss_h
         self.margin = 0.16 * p
@@ -76,8 +83,8 @@ class HudRenderer:
         self.title_baseline = (0.47 if has_sub else 0.60) * p
         self.sub_baseline = 0.71 * p
         self.bar_y, self.bar_h = 0.835 * p, max(1.0, 0.045 * p)
-        self.placements = [Placement.build(width, height, float(lon), spec["lat"], spec["width_deg"],
-                                           spec["height_deg"], self.panel_w, self.panel_h) for lon in spec["anchors"]]
+        self.placements = [Placement.build(width, height, lon, la, spec["width_deg"], spec["height_deg"],
+                                           self.panel_w, self.panel_h) for lon, la in self.points]
 
     def _fit(self, weight: str, size: float, texts: list[str]) -> float:
         """Shrink a starting font size until the widest of the given strings fits the text column with 4% slack. Tested by test_hud.py::test_fonts_fit_and_scale_with_resolution."""

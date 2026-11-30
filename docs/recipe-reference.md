@@ -43,7 +43,7 @@ Unknown keys are errors, and the error suggests the closest valid key.
 | `credit` | `""` | Text every SOS label line ends with, such as a credit a source asks to have on screen. It needs `mode = "labels"`, since painted panels hide the labels |
 | `icon` | none | A registered icon name (e.g. `moon_phase` from the lunar recipe) |
 | `progress`, `progress_ticks` | `false`, `[]` | Progress bar of the animation fraction, plus tick marks |
-| `anchors` | `[0, 180]` | Longitudes where the panel is repeated |
+| `anchors` | `[0, 180]` | Longitudes where the panel is repeated at `lat`, or `[lon, lat]` pairs for a panel at its own latitude |
 | `lat`, `width_deg`, `height_deg` | `-30`, `40`, `10` | Placement and angular size on the sphere |
 | `font` | system | Path to a TTF/OTF |
 | `fit_samples` | `96` | Frames sampled to fit font sizes, so text never jumps between frames |
@@ -160,7 +160,7 @@ A gridded field, such as the aurora forecast or where people live, drawn as ligh
 | `blend`, `opacity` | `add`, 1 | `add` glows as light; `over` paints over the layers below, covering more where values are higher |
 | `smooth_km` | 0 | Softens a coarse grid |
 | `legend`, `legend_title`, `legend_format` | `false`, none, `"{:,.0f}"` | A colour bar with round ticks, drawn at the HUD's anchors |
-| `legend_lat`, `legend_anchors` | -46, the HUD's | Where the legend sits |
+| `legend_lat`, `legend_anchors` | -46, the HUD's | Where the legend sits. Under `[lon, lat]` HUD anchors it sits as far below each panel as `legend_lat` is below the HUD's `lat` |
 
 The source's own numbers, such as `ghsl_pop`'s `people` and `people_billions`, are HUD values.
 

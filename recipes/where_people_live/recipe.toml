@@ -29,8 +29,12 @@ colormap = "fire"
 legend = true
 legend_title = "People per km²"
 legend_format = "{:,.0f}"
+legend_lat = -42            # 12 degrees under each title panel
 
 [hud]
-anchors = [-20, 90, -140]   # open ocean at 30S: South Atlantic, Indian, South Pacific
+# One title and legend in each ocean with room for them, covering no land on Natural Earth's 50m map and nobody in
+# this grid: North Pacific, South Pacific, South Atlantic (Tristan da Cunha shows between title and legend) and Indian.
+# The North Atlantic's islands leave no gap wide enough.
+anchors = [[-160, 42.5], [-115, -40], [-12.5, -30], [82.5, -30]]
 title = "Where 8 billion people live"
 subtitle = "{people_billions:.1f} billion people, 2025"

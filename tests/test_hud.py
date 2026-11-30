@@ -4,7 +4,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from sosforge.hud import HudRenderer, render_template, sample_indices
+from sosforge.hud import HudRenderer, anchor_points, render_template, sample_indices
+from sosforge.legend import legend_points
 from sosforge.recipe import HUD_KEYS, with_defaults
 
 
@@ -56,3 +57,17 @@ def test_panels_at_anchors_identical():
     assert np.array_equal(f[p0.row0:p0.row1, p0.cols], f[p1.row0:p1.row1, p1.cols])
     ys, _ = np.nonzero(f.max(axis=2))
     assert abs(ys.mean() - (90 + 30) / 180 * (w // 2)) < 4
+
+
+def test_anchor_pairs_place_each_panel():
+    """Checks a [lon, lat] anchor puts its panel at its own latitude beside a bare longitude at the HUD's, and the legend follows each panel at legend_lat's distance below the HUD's lat unless it has its own anchors. Covers anchor_points, HudRenderer's placements and legend.legend_points; this test is not itself tested."""
+    assert anchor_points([10, [20, 35.5]], -30) == [(10.0, -30.0), (20.0, 35.5)]
+    w = 1024
+    r = HudRenderer(w, w // 2, spec(title="Hello", anchors=[[0, 30], 180]), [{}])
+    f = r.composite(np.zeros((w // 2, w, 3), np.uint8), {"fraction": 0})
+    for (lon, lat), p in zip(r.points, r.placements):
+        ys, _ = np.nonzero(f[p.row0:p.row1, p.cols].max(axis=2))
+        assert abs(p.row0 + ys.mean() - (90 - lat) / 180 * (w // 2)) < 4, (lon, lat)
+    hud = spec(anchors=[[0, 30], 180])
+    assert legend_points({"legend_anchors": None, "legend_lat": -42}, hud) == [(0.0, 18.0), (180.0, -42.0)]
+    assert legend_points({"legend_anchors": [90], "legend_lat": -42}, hud) == [(90.0, -42.0)]

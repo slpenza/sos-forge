@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw
 
 from .colormaps import colormap
 from .grid import linear_to_srgb
-from .hud import load_font
+from .hud import anchor_points, load_font
 from .panels import Placement, composite, panel_pixels, premultiply
 
 WIDTH_DEG, HEIGHT_DEG = 34.0, 6.5
@@ -61,14 +61,22 @@ def legend_panel(pw: int, ph: int, cmap: str, title: str, fmt: str, lo: float, h
     return premultiply(np.asarray(img), (pw, ph))
 
 
+def legend_points(opts: dict, hud: dict) -> list[tuple[float, float]]:
+    """Place the legend at its own anchors and legend_lat, or under each HUD anchor, as far below it as legend_lat is below the HUD's lat. Tested by test_hud.py::test_anchor_pairs_place_each_panel."""
+    if opts["legend_anchors"] is not None:
+        return anchor_points(opts["legend_anchors"], opts["legend_lat"])
+    shift = float(opts["legend_lat"]) - float(hud["lat"])
+    return [(lon, la + shift) for lon, la in anchor_points(hud["anchors"], hud["lat"])]
+
+
 class Legend:
     """A legend panel and its places on the sphere, composited onto finished frames. Tested by test_v3_layers.py::test_regions_shade_by_year_with_legend and test_grid_log_scale_and_legend."""
 
-    def __init__(self, width: int, height: int, anchors, lat: float, **panel):
-        """Draw the panel once and place a copy at each anchor longitude, lat degrees north. Tested by the layer tests named on the class."""
-        pw, ph = panel_pixels(width, lat, WIDTH_DEG, HEIGHT_DEG)
+    def __init__(self, width: int, height: int, points: list[tuple[float, float]], **panel):
+        """Draw the panel once, sized for its most poleward point, and place a copy at each (lon, lat) point. Tested by the layer tests named on the class."""
+        pw, ph = panel_pixels(width, max((la for _, la in points), key=abs, default=0.0), WIDTH_DEG, HEIGHT_DEG)
         self.rgba = legend_panel(pw, ph, **panel)
-        self.placements = [Placement.build(width, height, float(lon), lat, WIDTH_DEG, HEIGHT_DEG, pw, ph) for lon in anchors]
+        self.placements = [Placement.build(width, height, lon, la, WIDTH_DEG, HEIGHT_DEG, pw, ph) for lon, la in points]
 
     def draw(self, frame: np.ndarray) -> None:
         """Composite every copy of the panel onto a finished uint8 frame. Tested by the layer tests named on the class."""

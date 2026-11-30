@@ -13,7 +13,7 @@ import numpy as np
 from ..checks import Check
 from ..colormaps import colormap
 from ..grid import parse_color
-from ..legend import Legend, nice_ticks, scale01  # noqa: F401 (nice_ticks: re-exported, its tests import it here)
+from ..legend import Legend, legend_points, nice_ticks, scale01  # noqa: F401 (nice_ticks: re-exported, its tests import it here)
 from ..recipe import REQUIRED, RecipeError
 from ..registry import register_layer
 from ..sources import load_source
@@ -119,8 +119,7 @@ class RegionsLayer(Layer):
         self.no_data, self.border_rgb = parse_color(o["no_data_color"]), parse_color(o["border_color"])
         self.legend = None
         if o["legend"]:
-            anchors = o["legend_anchors"] if o["legend_anchors"] is not None else self.ctx.recipe.hud["anchors"]
-            self.legend = Legend(self.ctx.width, self.ctx.height, anchors, o["legend_lat"], cmap=o["colormap"],
+            self.legend = Legend(self.ctx.width, self.ctx.height, legend_points(o, self.ctx.recipe.hud), cmap=o["colormap"],
                                  title=o["legend_title"] or self.meta["unit"], fmt=o["legend_format"],
                                  lo=self.meta["vmin"], hi=self.meta["vmax"], log=o["scale"] == "log")
 

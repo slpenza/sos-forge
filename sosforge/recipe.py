@@ -50,6 +50,11 @@ def check_keys(section: str, given: dict, allowed: dict | set) -> None:
             raise RecipeError(f"[{section}] unknown key '{key}'{hint}")
 
 
+def is_number(v) -> bool:
+    """Return True for an int or float that isn't a bool. Tested by test_recipe.py::test_unknown_keys_suggest_fix's anchor cases."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
 def with_defaults(section: str, given: dict, schema: dict) -> dict:
     """Validate a section against its schema and fill defaults, failing on missing required keys. Tested by test_recipe.py::test_load_recipe_defaults_and_assets."""
     check_keys(section, given, schema)
@@ -170,6 +175,10 @@ def load_recipe(ref: str | Path) -> Recipe:
     if hud["mode"] not in ("panels", "labels"):
         raise RecipeError("[hud] mode must be 'panels' (styled panels baked into the frames, SOS labels hidden) or "
                           "'labels' (no baked panels; SOS draws the text as static labels)")
+    for a in hud["anchors"]:
+        if not (is_number(a) or (isinstance(a, list) and len(a) == 2 and all(is_number(x) for x in a))):
+            raise RecipeError(f"[hud] anchors must be longitudes, or [lon, lat] pairs for a panel at its own latitude; "
+                              f"got {a!r}")
     if hud["credit"] and hud["mode"] == "panels":
         raise RecipeError("[hud] credit is shown at the end of every SOS label, which painted panels hide; "
                           "set mode = \"labels\" so it is on screen")

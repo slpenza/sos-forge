@@ -19,7 +19,7 @@ from .checks import Check, log_checks
 from .context import BuildContext
 from .encode import ffmpeg_command, find_ffmpeg, probe_video, validate_video
 from .grid import linear_to_srgb8, luminance, seam_ratio
-from .hud import HudRenderer, polar_safe, render_template, sample_indices
+from .hud import HudRenderer, anchor_points, polar_safe, render_template, sample_indices
 from .package import build_package
 from .recipe import Recipe, RecipeError, load_recipe
 from .registry import LAYERS
@@ -179,8 +179,8 @@ class FrameRenderer:
         spec = ctx.recipe.hud
         self.hud = None
         if spec["enabled"] and spec["mode"] == "panels":
-            if not polar_safe(float(spec["lat"]), float(spec["height_deg"])):
-                raise RecipeError("[hud] lat +/- height_deg/2 must stay within 80 degrees of the equator")
+            if not all(polar_safe(la, float(spec["height_deg"])) for _, la in anchor_points(spec["anchors"], spec["lat"])):
+                raise RecipeError("[hud] each anchor's lat +/- height_deg/2 must stay within 80 degrees of the equator")
             idx = sample_indices(ctx.timeline.frames, int(spec["fit_samples"]))
             self.hud = HudRenderer(ctx.width, ctx.height, spec, [self.values(ctx.timeline.at(i)) for i in idx])
 
