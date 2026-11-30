@@ -99,6 +99,20 @@ def test_name_takes_build_values(tmp_path):
         load_recipe(d)
 
 
+def test_as_of_takes_build_values(tmp_path):
+    """Checks a recipe's as_of line is filled from the first frame's values into the README under the description, that the playlist doesn't carry it, and that one naming a missing value fails naming it as_of. Covers build's as_of fill and dataset_name's key; which values a real source supplies is tested with each source."""
+    hook = "from datetime import datetime\n\ndef values(t, ctx):\n    return {'when': datetime(2026, 11, 22, 20, 31)}\n"
+    dated = TEXTURE.replace('description = "A test."', 'description = "A test."\nas_of = "Mapped as of {when.day} {when:%b %Y}"')
+    d = make(tmp_path, dated)
+    (d / "recipe.py").write_text(hook)
+    build(d, BuildOptions(out_dir=tmp_path / "dist", build_dir=tmp_path / "b", workers=1))
+    folder = tmp_path / "dist" / "tiny_texture"
+    assert "A test.\n\nMapped as of 22 Nov 2026.\n\nScience On a Sphere " in (folder / "README.md").read_text()
+    assert "Mapped as of" not in (folder / "playlist.sos").read_text()
+    (d / "recipe.toml").write_text(dated.replace("{when.day}", "{whenever.day}"))
+    with pytest.raises(RecipeError, match=r"\[dataset\] as_of .*available values are: .*when"):
+        build(d, BuildOptions(out_dir=tmp_path / "dist", build_dir=tmp_path / "b", workers=1))
+
 def test_movie_build_end_to_end(tmp_path):
     """Checks a timed movie renders once in spawned workers into MPEG-4 (primary) and H.264 (variant folder), both validate, a single-codec override works, and a still renders. Covers encode_movie, build packaging of variants, _init_worker, _render_task, probe_video, validate_video and still; this test is not itself tested."""
     d = make(tmp_path, MOVIE)
@@ -115,7 +129,7 @@ def test_movie_build_end_to_end(tmp_path):
     assert "data = tiny_movie_256x128_h264.mp4" in variant and "name = Tiny Movie (H.264)" in variant
     assert "label = labels.txt\nlabelvisible = false" in primary and "label = labels.txt" in variant
     lines = (tmp_path / "dist" / "tiny_movie" / "labels.txt").read_text().splitlines()
-    assert len(lines) == 6 and lines[0] == "Growth  \u00b7  2000 0 places" and lines[-1] == "Growth  \u00b7  2010 3 places"
+    assert len(lines) == 6 and lines[0] == "Growth \u00b7 2000 0 places" and lines[-1] == "Growth \u00b7 2010 3 places"
     assert (tmp_path / "dist" / "tiny_movie_h264" / "labels.txt").read_text().splitlines() == lines
     only = build(d, BuildOptions(out_dir=tmp_path / "d2", build_dir=tmp_path / "b", workers=1, codecs=["h264"]))
     assert set(only["videos"]) == {"h264"} and not only["variants"] and not (tmp_path / "d2" / "tiny_movie_h264").exists()
@@ -210,11 +224,28 @@ def test_label_ends_with_the_credit(tmp_path):
     ctx = make_context(r, BuildOptions(build_dir=tmp_path / "b", workers=1))
     layers = make_layers(ctx)
     prepare_layers(ctx, layers)
-    assert FrameRenderer(ctx, layers).label(1) == "Growth  \u00b7  2010 3 places  \u00b7  \u00a9 Someone"
+    assert FrameRenderer(ctx, layers).label(1) == "Growth \u00b7 2010 3 places \u00b7 \u00a9 Someone"
     with pytest.raises(RecipeError, match="credit"):
         apply_text_style(r, BuildOptions(hud="panels"))
     with pytest.raises(RecipeError, match="credit"):
         load_recipe(make(tmp_path / "p", credited.replace('mode = "labels"\n', "")))
+
+
+def test_where_the_world_plays_labels_name_what_was_counted():
+    """Checks the bundled Where the World Plays recipe labels a frame "<count> <venues> \u00b7 \u00a9 OpenStreetMap contributors", every category and the all-sports total read after a count, each has a palette colour, and its playlist sets labelheight = 3.5. Covers FrameRenderer.label with the recipe's [hud], LABEL_SEPARATOR and playlist_text's [playlist] extras; how wide the line draws on a real sphere is not tested."""
+    from types import SimpleNamespace
+
+    from sosforge.package import playlist_text
+    r = load_recipe("where_the_world_plays")
+    points = next(layer for layer in r.layers if layer["type"] == "points")
+    cats = [q["category"] for q in points["source"]["queries"]]
+    assert sorted(points["palette"]) == sorted(cats) and points["cycle_all_label"] == "sports venues"
+    assert all(c == c.lower() or c.startswith(("American ", "Australian ")) for c in cats)
+    renderer = FrameRenderer.__new__(FrameRenderer)
+    renderer.ctx = SimpleNamespace(recipe=r, timeline=SimpleNamespace(at=lambda i: i))
+    renderer.values = lambda t: {"count": 23408, "category": "American football fields"}
+    assert renderer.label(0) == "23,408 American football fields \u00b7 \u00a9 OpenStreetMap contributors"
+    assert playlist_text(r, "x.mp4", [], labels=True).endswith("subcategory = Sports\nlabelheight = 3.5\n")
 
 
 def test_licence_note_names_the_work():
@@ -242,7 +273,7 @@ def test_labels_mode_skips_panels(tmp_path):
     layers = make_layers(ctx)
     prepare_layers(ctx, layers)
     plain = FrameRenderer(ctx, layers)
-    assert plain.hud is None and plain.label(1) == "Growth  \u00b7  2010 3 places"
+    assert plain.hud is None and plain.label(1) == "Growth \u00b7 2010 3 places"
     r2 = load_recipe(make(tmp_path / "p", MOVIE.replace("frames = 6", "frames = 2")))
     ctx2 = make_context(r2, BuildOptions(build_dir=tmp_path / "b2", workers=1))
     l2 = make_layers(ctx2)

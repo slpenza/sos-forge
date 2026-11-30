@@ -62,10 +62,15 @@ def _table(checks: list[dict]) -> str:
     return "\n".join(rows + [f"| {c['name']} | {'PASS' if c['passed'] else 'FAIL'} | {c['detail']} |" for c in checks])
 
 
+def as_of_paragraph(as_of: str) -> str:
+    """Return a README's as-of paragraph, such as "Mapped as of 22 Nov 2026.", with the blank line after it, or nothing when the recipe gives none. Tested by test_package.py::test_playlist_and_readme and test_recredit.py::test_recredit_adds_or_replaces_the_as_of_line."""
+    return f"{as_of.rstrip('.')}.\n\n" if as_of else ""
+
+
 def readme_text(recipe: Recipe, data_name: str, sha: str, summary: dict, credits: list[str], licenses: list[str],
                 folder: str, variant: str | None = None, primary: tuple[str, str] | None = None,
                 length: int | None = None, style: str | None = None) -> str:
-    """Return the deployment README with contents, encoding notes, install steps, credits, licences, settings and checks. Tested by test_package.py::test_playlist_and_readme."""
+    """Return the deployment README with contents, encoding notes, install steps, credits, licences, settings and checks, and the recipe's filled as_of line under the description when it has one. Tested by test_package.py::test_playlist_and_readme."""
     target = f"{SOS_SITE_CUSTOM}/{folder}"
     codec = (summary.get("video") or {}).get("codec")
     if variant and primary:
@@ -86,7 +91,7 @@ def readme_text(recipe: Recipe, data_name: str, sha: str, summary: dict, credits
 
 {recipe.dataset['description']}
 
-Science On a Sphere {kind}, {summary['width']}x{summary['height']} equirectangular.{version_note(summary, length, style)}
+{as_of_paragraph(recipe.dataset.get('as_of', ''))}Science On a Sphere {kind}, {summary['width']}x{summary['height']} equirectangular.{version_note(summary, length, style)}
 Built with sos-forge ({REPO_URL}) from recipe `{recipe.slug}`.
 
 {enc}

@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import os
 import time
+from datetime import datetime, timezone
 
 import numpy as np
 
@@ -52,14 +53,14 @@ def parse_csv(body: bytes, statement: str) -> np.ndarray:
 
 @register_source("overpass")
 def overpass_source(opts: dict, ctx) -> PointTable:
-    """Run each {category, query} through Overpass (cached) and return points with a category column. Tested by test_sources.py::test_overpass_query_parse_and_cache with a stubbed HTTP call."""
+    """Run each {category, query} through Overpass (cached) and return points with a category column, and mapped_on, when the oldest query was fetched, for HUD templates and the README. Tested by test_sources.py::test_overpass_query_parse_and_cache with a stubbed HTTP call."""
     check_keys("source overpass", opts, {"queries", "endpoint", "max_age_days", "timeout_s", "pause_s"})
     queries = opts.get("queries") or []
     if not queries:
         raise RecipeError("overpass source needs queries = [{ category = \"...\", query = 'nwr[\"sport\"=\"cricket\"]' }, ...]")
     endpoint = opts.get("endpoint") or os.environ.get("SOSFORGE_OVERPASS_URL") or DEFAULT_ENDPOINT
     timeout_s, pause_s = int(opts.get("timeout_s", 300)), float(opts.get("pause_s", 3.0))
-    lat, lon, cat, digests, fetched = [], [], [], [], 0
+    lat, lon, cat, digests, fetched, mtimes = [], [], [], [], 0, []
     for q in queries:
         check_keys("overpass query", q, {"category", "query"})
         ql = build_query(q["query"], timeout_s)
@@ -79,6 +80,7 @@ def overpass_source(opts: dict, ctx) -> PointTable:
         path = cached_call("overpass", {"ql": ql}, fetch, suffix=".tsv", max_age_days=float(opts.get("max_age_days", 30)),
                            refresh=ctx.refresh)
         body = path.read_bytes()
+        mtimes.append(path.stat().st_mtime)
         pts = parse_csv(body, q["query"])
         LOG.info("overpass: %-20s %7d features", q["category"], len(pts))
         lat.append(pts[:, 0])
@@ -86,7 +88,10 @@ def overpass_source(opts: dict, ctx) -> PointTable:
         cat.extend([q["category"]] * len(pts))
         digests.append(body)
     cols = {"lat": np.concatenate(lat), "lon": np.concatenate(lon), "category": np.array(cat, dtype=object)}
-    return PointTable(cols, ATTRIBUTION, "ODbL-1.0", digest_bytes(*digests))
+    # The map is as old as its oldest query. The date joins the fingerprint, so a layer cached without it is rebuilt.
+    mapped_on = datetime.fromtimestamp(min(mtimes), timezone.utc)
+    return PointTable(cols, ATTRIBUTION, "ODbL-1.0", digest_bytes(*digests, mapped_on.isoformat().encode()),
+                      times={"mapped_on": mapped_on})
 
 
 def _quote(text: str) -> str:

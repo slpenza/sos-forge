@@ -17,6 +17,7 @@ Unknown keys are errors, and the error suggests the closest valid key.
 | `slug` | from name | Folder name in `dist/` and on the SOS machine |
 | `stem` | slug | Data file stem; the size tag is appended (e.g. `moon_phases_4k.mp4`) |
 | `description` | `""` | One or two sentences; credits are appended automatically |
+| `as_of` | `""` | A line for the README, under the description, saying how current the data is. It names build values as `name` can, such as `"Mapped as of {mapped_on.day} {mapped_on:%b %Y}"` |
 | `output` | `"texture"` | `texture` (one image) or `movie` |
 | `width` | `4096` | Output width; height is width/2; must be a multiple of 4. `--preview` forces 1024 |
 | `image_format` | `"jpg"` | `jpg` (quality 95) or `png`, for textures |
@@ -188,7 +189,7 @@ that share a code, such as a country and its territories, share its value.
 | `csv` | `path`, `lat`, `lon`, `delimiter`, `attribution`, `license` | Every other column is kept for weight, time and category |
 | `geojson` | `path`, `attribution`, `license` | Point and MultiPoint features; properties become columns |
 | `tracks` | `path` (glob), `attribution` | GPX, TCX, FIT (needs `pip install 'sos-forge[fit]'`) and `.gz` versions; GeoJSON lines |
-| `overpass` | `queries = [{ category, query }]`, `endpoint`, `max_age_days`, `timeout_s`, `pause_s` | Overpass QL statements; output is cached and paced |
+| `overpass` | `queries = [{ category, query }]`, `endpoint`, `max_age_days`, `timeout_s`, `pause_s` | Overpass QL statements; output is cached and paced. Its time `mapped_on`, when its oldest query was fetched, is a HUD value |
 | `ghsl_ucdb` | none | About 11,700 urban centres with population every five years from 1975 to 2030 (GHSL R2024A; 2030 is projected). Columns `name`, `country` and `MT_POP_TOT_<year>`. Downloads 37 MB once |
 | `firms` | `satellites` (`noaa-20`, `noaa-21`), `period` (`24h`, `48h`, `7d`), `min_confidence` (`nominal`), `max_age_minutes` (60) | NASA FIRMS's VIIRS active fires from its open files, cut to the period before the latest detection; columns `frp` (fire radiative power, MW), `confidence`, `daynight`, `satellite`, `time`. Its times `fires_from` and `fires_to` are HUD values. For `points` layers |
 | `usgs_quakes` | `feed` (`4.5_week`), `max_age_minutes` (10) | The USGS's earthquake summary feeds, named `<level>_<span>`: a level from `significant`, `4.5`, `2.5`, `1.0`, `all` and a span from `hour`, `day`, `week`, `month`. Columns `mag`, `depth_km`, `place`, `time` and `strength` (10^((mag − 4.5) / 2), about three times brighter per magnitude). Its times `quakes_from` and `quakes_to` and its number `strongest` are HUD values. For `points` layers |

@@ -16,7 +16,7 @@ from types import ModuleType
 from .fetch import Asset
 
 REQUIRED = object()
-DATASET_KEYS = {"name": REQUIRED, "slug": None, "stem": None, "description": "", "output": "texture",
+DATASET_KEYS = {"name": REQUIRED, "slug": None, "stem": None, "description": "", "as_of": "", "output": "texture",
                 "width": 4096, "image_format": "jpg", "credits": [], "license": ""}
 ANIMATION_KEYS = {"frames": 720, "fps": 30, "loop": True, "start": None, "end": None}
 HUD_KEYS = {"enabled": True, "title": "{name}", "subtitle": "", "icon": None, "progress": False,

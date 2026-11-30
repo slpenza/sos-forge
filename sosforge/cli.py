@@ -132,10 +132,10 @@ def cmd_bundle(args) -> int:
 
 
 def cmd_recredit(args) -> int:
-    """Rewrite the credits and licence notes in a dataset's built zips to what the code and its recipe give now, into --out, printing each credit and note that changes and each zip's changed files. Tested by test_recredit.py::test_recredit_command_prints_what_changed."""
+    """Rewrite the credits and licence notes in a dataset's built zips to what the code and its recipe give now, and their README's as-of line with --as-of, into --out, printing each credit and note that changes, the as-of line, and each zip's changed files. Tested by test_recredit.py::test_recredit_command_prints_what_changed."""
     from .recipe import load_recipe
     from .recredit import recredit
-    olds, news, changed = recredit(load_recipe(args.slug), [Path(z) for z in args.zips], Path(args.out))
+    olds, news, changed = recredit(load_recipe(args.slug), [Path(z) for z in args.zips], Path(args.out), args.as_of)
     for key, word in (("credits", "credit"), ("licences", "licence")):
         old, new = olds[key], news[key]
         for o, n in zip(old, new):
@@ -143,6 +143,8 @@ def cmd_recredit(args) -> int:
                 print(f"{word}: {o}\n{' ' * (len(word) - 1)}-> {n}")
         if len(old) != len(new) or old == new:
             print(f"{key} unchanged" if old == new else f"{key}: {len(old)} -> {len(new)} lines")
+    if args.as_of:
+        print(f"as of: {args.as_of}")
     for name, n in changed.items():
         print(f"{name}: {n} file{'' if n == 1 else 's'} changed")
     return 0
@@ -261,6 +263,8 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("slug", help="the recipe whose credits the zips should carry")
     p.add_argument("zips", nargs="+", help="that dataset's zips, every length and style")
     p.add_argument("--out", required=True, help="the folder to write the recredited zips to, under the same names")
+    p.add_argument("--as-of", default="", help="the README's as-of line as the build that made the zips would fill the "
+                                               "recipe's as_of, such as \"Mapped as of 22 Nov 2026\"")
     p.set_defaults(fn=cmd_recredit)
     # The live site's settings (site.toml) live in its deployment's private repo, sos-site (design/v0/v0.9.0.md), so
     # site, upload-help and admin read ./site.toml: run them from that repo.

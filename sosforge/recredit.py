@@ -1,13 +1,16 @@
-"""Rewrite the credits and licence notes in a dataset's built zips to what the code and its recipe give now, without
-rendering (design/v0/v0.9.14.md, v0.9.17.md). Only each zip's README.md and playlist.sos change; every other file is
-copied byte for byte, with its zip entry's date and attributes, so a credit fix doesn't need hours of re-rendering."""
+"""Rewrite the credits and licence notes in a dataset's built zips to what the code and its recipe give now, and set
+their README's as-of line when asked, without rendering (design/v0/v0.9.14.md, v0.9.17.md, v0.9.18.md). Only each
+zip's README.md and playlist.sos change; every other file is copied byte for byte, with its zip entry's date and
+attributes, so a credit fix doesn't need hours of re-rendering."""
 from __future__ import annotations
 
 import copy
+import re
 import zipfile
 from pathlib import Path
 
 from .build import LICENSE_NOTES, license_note
+from .package import as_of_paragraph
 from .recipe import Recipe, RecipeError
 from .site import readme_lists
 from .sources import aurora, firms, ghsl, overpass, regions, usgs
@@ -74,8 +77,29 @@ def bullets(lines: list[str]) -> str:
     return "\n".join(f"- {x}" for x in lines)
 
 
-def recredit_zip(src: Path, dst: Path, old: dict[str, list[str]], new: dict[str, list[str]]) -> int:
-    """Write src to dst with its README's credit list, its README's licence notes when they change, and its playlist's Credits sentence changed from old to new, refusing a zip that doesn't carry each old list exactly once, and return how many files changed. Tested by test_recredit.py::test_recredit_rewrites_only_the_credits."""
+def with_as_of(readme: str, as_of: str) -> str:
+    """Return a README with the as-of paragraph under its description set to as_of, added when it has none, refusing one whose description isn't followed by the "Science On a Sphere" paragraph or a single as-of paragraph. Tested by test_recredit.py::test_recredit_adds_or_replaces_the_as_of_line."""
+    paras = readme.split("\n\n")
+    at = [i for i, p in enumerate(paras) if p.startswith("Science On a Sphere ")]
+    if len(at) != 1 or at[0] not in (2, 3):
+        raise RecipeError("a README's description isn't followed by its Science On a Sphere paragraph, so its as-of "
+                          "line has no place")
+    return "\n\n".join(paras[:2] + [as_of_paragraph(as_of).rstrip("\n")] + paras[at[0]:])
+
+
+def check_as_of(recipe: Recipe, as_of: str) -> None:
+    """Refuse an as-of line when the recipe gives none, or when it doesn't read as the recipe's as_of template does with its values filled in, so a typo can't reach a published README. Tested by test_recredit.py::test_recredit_adds_or_replaces_the_as_of_line."""
+    template = recipe.dataset.get("as_of") or ""
+    if not template:
+        raise RecipeError(f"recipe {recipe.dataset.get('slug')} has no [dataset] as_of, so its builds write no as-of line")
+    shape = "".join(".+?" if part.startswith("{") else re.escape(part)
+                    for part in re.split(r"(\{[^{}]*\})", template) if part)
+    if not re.fullmatch(shape, as_of.rstrip(".")):
+        raise RecipeError(f"{as_of!r} doesn't read as the recipe's as_of, {template!r}")
+
+
+def recredit_zip(src: Path, dst: Path, old: dict[str, list[str]], new: dict[str, list[str]], as_of: str = "") -> int:
+    """Write src to dst with its README's credit list, its README's licence notes when they change, its README's as-of line when as_of is given, and its playlist's Credits sentence changed from old to new, refusing a zip that doesn't carry each old list exactly once, and return how many files changed. Tested by test_recredit.py::test_recredit_rewrites_only_the_credits and test_recredit_adds_or_replaces_the_as_of_line."""
     readme = [(bullets(old["credits"]), bullets(new["credits"]))]
     if old["licences"] != new["licences"]:
         readme.append((bullets(old["licences"]), bullets(new["licences"])))
@@ -96,6 +120,8 @@ def recredit_zip(src: Path, dst: Path, old: dict[str, list[str]], new: dict[str,
                         raise RecipeError(f"{src.name}: {info.filename} doesn't carry the published credits and "
                                           "licences exactly once")
                     text = text.replace(a, b)
+                if as_of and info.filename.endswith("/README.md"):
+                    text = with_as_of(text, as_of)
                 if text != before:
                     data, changed = text.encode(), changed + 1
             zout.writestr(copy.copy(info), data)
@@ -103,10 +129,12 @@ def recredit_zip(src: Path, dst: Path, old: dict[str, list[str]], new: dict[str,
     return changed
 
 
-def recredit(recipe: Recipe, zips: list[Path], out: Path) -> tuple[dict, dict, dict[str, int]]:
-    """Recredit one dataset's zips into out under the same names, returning the published {credits, licences}, the current ones and how many files changed in each zip; out must not be where the zips are. Tested by test_recredit.py::test_recredit_rewrites_only_the_credits."""
+def recredit(recipe: Recipe, zips: list[Path], out: Path, as_of: str = "") -> tuple[dict, dict, dict[str, int]]:
+    """Recredit one dataset's zips into out under the same names, setting each README's as-of line when as_of is given, returning the published {credits, licences}, the current ones and how many files changed in each zip; out must not be where the zips are. Tested by test_recredit.py::test_recredit_rewrites_only_the_credits and test_recredit_adds_or_replaces_the_as_of_line."""
     if any(z.resolve().parent == out.resolve() for z in zips):
         raise RecipeError("write recredited zips to another folder than the published ones")
+    if as_of:
+        check_as_of(recipe, as_of)
     old = published_lists(zips)
     new = {"credits": current_credits(old["credits"], recipe), "licences": current_licences(old["licences"], recipe)}
-    return old, new, {z.name: recredit_zip(z, out / z.name, old, new) for z in zips}
+    return old, new, {z.name: recredit_zip(z, out / z.name, old, new, as_of) for z in zips}

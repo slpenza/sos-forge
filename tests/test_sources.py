@@ -3,12 +3,16 @@ from __future__ import annotations
 
 import gzip
 import json
+import os
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 from conftest import gpx_loop, write_recipe
+from sosforge.build import dataset_name
+from sosforge.fetch import cache_root
 from sosforge.recipe import RecipeError, load_recipe
 from sosforge.sources import load_source
 from sosforge.sources import overpass as op
@@ -92,3 +96,21 @@ def test_overpass_query_parse_and_cache(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="did not return CSV"):
         op.parse_csv(b"<html>502 Gateway Timeout</html>", "q")
     assert "out center;" in op.build_query('nwr["a"="b"];', 60) and "[timeout:60]" in op.build_query("x", 60)
+
+
+def test_overpass_dates_the_map_by_its_oldest_query(tmp_path, monkeypatch):
+    """Checks the overpass source's mapped_on is when its oldest cached query was fetched, that the date joins the fingerprint so a layer cached without it rebuilds, and that the bundled Where the World Plays recipe fills its as_of from it. Covers overpass_source's times and fingerprint and the recipe's as_of template; the live server is exercised only by real builds."""
+    monkeypatch.setattr(op, "http_request", lambda url, data=None, **kw: f"{op.HEADER}\n1\t2\t1\tnode\n".encode())
+    monkeypatch.setattr(op.time, "sleep", lambda s: None)
+    spec = {"type": "overpass", "queries": [{"category": "A", "query": 'nwr["a"="1"]'},
+                                            {"category": "B", "query": 'nwr["b"="2"]'}]}
+    first = load_source(spec, ctx_for(tmp_path))
+    files = sorted((cache_root() / "sources" / "overpass").glob("*.tsv"))
+    old, newer = datetime(2026, 11, 22, 20, 31, tzinfo=timezone.utc), datetime(2026, 11, 22, 20, 49, tzinfo=timezone.utc)
+    os.utime(files[0], (old.timestamp(), old.timestamp()))
+    os.utime(files[1], (newer.timestamp(), newer.timestamp()))
+    t = load_source(spec, ctx_for(tmp_path))
+    assert t.times == {"mapped_on": old} and t.fingerprint != first.fingerprint
+    assert load_source(spec, ctx_for(tmp_path)).fingerprint == t.fingerprint
+    wtwp = load_recipe("where_the_world_plays").dataset["as_of"]
+    assert dataset_name(wtwp, {"mapped_on": t.times["mapped_on"]}, "as_of") == "Mapped as of 22 Nov 2026"

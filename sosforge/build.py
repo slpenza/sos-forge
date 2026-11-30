@@ -27,6 +27,8 @@ from .timeline import Timeline
 
 LOG = logging.getLogger("sosforge.build")
 PREVIEW_WIDTH = 1024
+# Between the parts of an SOS label line. One space each side: a label must fit the 90 degrees between its copies.
+LABEL_SEPARATOR = " \u00b7 "
 # Each note names the work a recipe outputs, "movie" or "image", where `{work}` stands (design/v0/v0.9.17.md).
 LICENSE_NOTES = {
     "CC-BY-SA-4.0": "Contains CC BY-SA 4.0 data: share this dataset under CC BY-SA 4.0 and keep the credits.",
@@ -157,14 +159,14 @@ def prepare_layers(ctx: BuildContext, layers: list) -> None:
         layer.attach()
 
 
-def dataset_name(template: str, values: dict) -> str:
-    """Return a dataset's name with any {value} it names filled from a frame's values, as HUD templates are (such as a forecast's date), or the name as written when it names none. Tested by test_build.py::test_name_takes_build_values."""
+def dataset_name(template: str, values: dict, key: str = "name") -> str:
+    """Return a dataset's name, or its as_of line, with any {value} it names filled from a frame's values, as HUD templates are (such as a forecast's date), or as written when it names none. Tested by test_build.py::test_name_takes_build_values and test_as_of_takes_build_values."""
     if "{" not in template:
         return template
     try:
         return string.Formatter().vformat(template, (), {k: v for k, v in values.items() if k != "name"})
     except (KeyError, AttributeError, IndexError, ValueError) as exc:
-        raise RecipeError(f"[dataset] name {template!r} can't be filled ({type(exc).__name__}: {exc}); available "
+        raise RecipeError(f"[dataset] {key} {template!r} can't be filled ({type(exc).__name__}: {exc}); available "
                           f"values are: {', '.join(sorted(k for k in values if k != 'name'))}") from None
 
 
@@ -196,12 +198,12 @@ class FrameRenderer:
         return v
 
     def label(self, index: int) -> str:
-        """Return one frame's HUD text as a single SOS label line: the title, the subtitle and the credit, each after a middle dot. Tested by test_build.py::test_movie_build_end_to_end, test_labels_mode_skips_panels and test_label_ends_with_the_credit."""
+        """Return one frame's HUD text as a single SOS label line: the title, the subtitle and the credit, joined by LABEL_SEPARATOR. Tested by test_build.py::test_movie_build_end_to_end, test_labels_mode_skips_panels and test_label_ends_with_the_credit."""
         spec = self.ctx.recipe.hud
         v = self.values(self.ctx.timeline.at(index))
         parts = ([render_template(spec["title"], v)] + ([render_template(spec["subtitle"], v)] if spec["subtitle"] else [])
                  + [spec["credit"]])
-        return "  \u00b7  ".join(" ".join(p.split()) for p in parts if p.strip())
+        return LABEL_SEPARATOR.join(" ".join(p.split()) for p in parts if p.strip())
 
     def frame(self, index: int) -> np.ndarray:
         """Render one uint8 sRGB frame: layers in linear light, encode, flat overlays, then the HUD. Tested indirectly by test_build.py."""
@@ -336,7 +338,10 @@ def build(ref, opts: BuildOptions | None = None) -> dict:
     prepare_layers(ctx, layers)
     renderer = FrameRenderer(ctx, layers)
     # A name may take build values, such as a forecast's date: the playlist and README get it filled from frame one.
-    recipe.dataset["name"] = renderer.values(ctx.timeline.at(0))["name"]
+    # So may the README's as_of line, such as the date a map was fetched.
+    first_values = renderer.values(ctx.timeline.at(0))
+    recipe.dataset["name"] = first_values["name"]
+    recipe.dataset["as_of"] = dataset_name(recipe.dataset["as_of"], first_values, "as_of")
     first = renderer.frame(0)
     checks = collect_checks(ctx, layers, first)
     log_checks(checks, LOG)

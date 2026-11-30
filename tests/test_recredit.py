@@ -1,4 +1,4 @@
-"""Tests for rewriting a built dataset's credits and licence notes without rendering (design/v0/v0.9.14.md, v0.9.17.md)."""
+"""Tests for rewriting a built dataset's credits, licence notes and as-of line without rendering (design/v0/v0.9.14.md, v0.9.17.md, v0.9.18.md)."""
 import zipfile
 from types import SimpleNamespace
 
@@ -22,10 +22,11 @@ NEW_NOTE = "Contains OpenStreetMap data (ODbL 1.0): this movie is a Produced Wor
 BASEMAP = "NASA Blue Marble shaded relief and bathymetry, via NASA Global Imagery Browse Services (GIBS), part of NASA's ESDIS"
 
 
-def recipe_with(citation=None, output="movie"):
-    """Return a stand-in movie or texture recipe whose one regions layer reads an OWID chart, with or without its own citation. Helper; not itself tested."""
+def recipe_with(citation=None, output="movie", as_of=""):
+    """Return a stand-in movie or texture recipe whose one regions layer reads an OWID chart, with or without its own citation and an as_of template. Helper; not itself tested."""
     data = {"type": "owid", "slug": "life-expectancy", **({"citation": citation} if citation else {})}
-    return SimpleNamespace(layers=[{"type": "basemap"}, {"type": "regions", "data": data}], dataset={"output": output})
+    return SimpleNamespace(layers=[{"type": "basemap"}, {"type": "regions", "data": data}],
+                           dataset={"output": output, "slug": "x", "as_of": as_of})
 
 
 def test_current_credits_follow_the_code_and_recipe():
@@ -67,7 +68,8 @@ def make_zip(path, folder, credits, readme=True, movie=b"\x00mp4 bytes\xff" * 50
                    f'name = "X"\ndescription = {{{{ How long people live. Credits: {"; ".join(credits)}. }}}}\n')
         if readme:
             z.writestr(zipfile.ZipInfo(f"{folder}/README.md", (2026, 11, 25, 18, 7, 12)),
-                       "# X\n\n## Credits\n\n" + "".join(f"- {c}\n" for c in credits)
+                       "# X\n\nHow long people live.\n\nScience On a Sphere movie, 256x128 equirectangular.\n"
+                       "Built with sos-forge.\n\n## Credits\n\n" + "".join(f"- {c}\n" for c in credits)
                        + "\n## Licences\n\n" + "".join(f"- {n}\n" for n in notes) + "\n## Settings\n")
     return path
 
@@ -115,12 +117,46 @@ def test_recredit_rewrites_only_the_credits(tmp_path):
         recredit.recredit(recipe_with(), zips, pub)
 
 
+def test_recredit_adds_or_replaces_the_as_of_line(tmp_path):
+    """Checks --as-of adds the line under a README's description, replaces it rather than adding a second on a later pass, leaves the playlist and every other file as they were, and refuses a recipe without an as_of, a line that doesn't read as the recipe's template, and a README with no Science On a Sphere paragraph to place it before. Covers with_as_of, check_as_of and recredit's as_of; the five published zips are checked by hand (design/v0/v0.9.18.md)."""
+    pub = tmp_path / "pub"
+    pub.mkdir()
+    current = [BASEMAP, overpass.ATTRIBUTION]
+    z = make_zip(pub / "x_4k.zip", "x", current, notes=[NEW_NOTE])
+    dated = recipe_with(as_of="Mapped as of {mapped_on.day} {mapped_on:%b %Y}")
+    _, _, changed = recredit.recredit(dated, [z], tmp_path / "out", "Mapped as of 22 Nov 2026")
+    assert changed == {"x_4k.zip": 1}
+    readme = zipfile.ZipFile(tmp_path / "out" / "x_4k.zip").read("x/README.md").decode()
+    assert "How long people live.\n\nMapped as of 22 Nov 2026.\n\nScience On a Sphere movie" in readme
+    with zipfile.ZipFile(z) as a, zipfile.ZipFile(tmp_path / "out" / "x_4k.zip") as b:
+        assert [(i.filename, i.date_time) for i in a.infolist()] == [(i.filename, i.date_time) for i in b.infolist()]
+        assert [a.read(n) for n in a.namelist() if not n.endswith("README.md")] == \
+               [b.read(n) for n in b.namelist() if not n.endswith("README.md")]
+    again = tmp_path / "out" / "x_4k.zip"
+    recredit.recredit(dated, [again], tmp_path / "out2", "Mapped as of 23 Dec 2026.")
+    twice = zipfile.ZipFile(tmp_path / "out2" / "x_4k.zip").read("x/README.md").decode()
+    assert twice == readme.replace("22 Nov", "23 Dec")
+    recredit.recredit(dated, [tmp_path / "out2" / "x_4k.zip"], tmp_path / "out3")
+    assert zipfile.ZipFile(tmp_path / "out3" / "x_4k.zip").read("x/README.md").decode() == twice
+    with pytest.raises(RecipeError, match="has no \\[dataset\\] as_of"):
+        recredit.recredit(recipe_with(), [z], tmp_path / "out4", "Mapped as of 22 Nov 2026")
+    with pytest.raises(RecipeError, match="doesn't read as"):
+        recredit.recredit(dated, [z], tmp_path / "out5", "Maped as of 22 Nov 2026")
+    with pytest.raises(RecipeError, match="no place"):
+        recredit.with_as_of("# X\n\n## Credits\n", "Mapped as of 22 Nov 2026")
+
+
 def test_recredit_command_prints_what_changed(tmp_path, capsys, monkeypatch):
-    """Checks `sos recredit <slug> <zips> --out` loads the recipe, writes the zips and prints each changed credit and licence note and each zip's count of changed files. Covers cmd_recredit and its argument parsing against the bundled where_the_world_plays recipe."""
+    """Checks `sos recredit <slug> <zips> --out` loads the recipe, writes the zips and prints each changed credit and licence note and each zip's count of changed files, and with --as-of prints and writes the README's as-of line. Covers cmd_recredit and its argument parsing against the bundled where_the_world_plays recipe."""
     z = make_zip(tmp_path / "where_the_world_plays_4k.zip", "where_the_world_plays", [BASEMAP, OLD_OSM], notes=[OLD_NOTE])
     monkeypatch.chdir(tmp_path)   # so no .env.local is read
     assert cli.main(["recredit", "where_the_world_plays", str(z), "--out", str(tmp_path / "out")]) == 0
     out = capsys.readouterr().out
     assert f"credit: {OLD_OSM}\n     -> {overpass.ATTRIBUTION}" in out and "where_the_world_plays_4k.zip: 2 files changed" in out
     assert f"licence: {OLD_NOTE}\n      -> {NEW_NOTE}" in out
+    assert cli.main(["recredit", "where_the_world_plays", str(z), "--out", str(tmp_path / "dated"),
+                     "--as-of", "Mapped as of 22 Nov 2026"]) == 0
+    assert "as of: Mapped as of 22 Nov 2026\n" in capsys.readouterr().out
+    readme = zipfile.ZipFile(tmp_path / "dated" / z.name).read("where_the_world_plays/README.md").decode()
+    assert "\n\nMapped as of 22 Nov 2026.\n\nScience On a Sphere " in readme
     assert (tmp_path / "out" / z.name).exists()

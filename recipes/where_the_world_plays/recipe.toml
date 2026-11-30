@@ -7,6 +7,7 @@
 name = "Where the World Plays"
 slug = "where_the_world_plays"
 description = "Sports venues mapped by OpenStreetMap volunteers, one sport at a time: stadiums, grounds, rinks and courses reveal where each game is loved."
+as_of = "Mapped as of {mapped_on.day} {mapped_on:%b %Y}"   # in the README: the day its OpenStreetMap copy was fetched
 output = "movie"
 width = 4096
 
@@ -17,6 +18,7 @@ loop = true
 
 [playlist]
 subcategory = "Sports"
+labelheight = 3.5   # degrees; the longest line, about 72 degrees wide, fits the 82 between copies
 
 [[layers]]
 type = "basemap"
@@ -28,7 +30,7 @@ saturation = 0.6
 type = "points"
 category = "category"
 cycle = true
-cycle_all_label = "Every sport"
+cycle_all_label = "sports venues"
 cycle_dim = 0.05
 radius_km = 10
 halo_km = 90
@@ -36,24 +38,24 @@ core_gain = 0.9
 halo_gain = 0.05
 halo_strength = 0.35
 intensity = 1.0
-palette = { "Soccer stadiums" = "#5ee07a", "Cricket" = "#ffd166", "Baseball stadiums" = "#ff6b6b", "Ice hockey" = "#7cc8ff", "American football" = "#ff9f43", "Rugby" = "#c792ea", "Australian rules" = "#f78fb3", "Golf courses" = "#b8e986" }
+palette = { "soccer stadiums" = "#5ee07a", "cricket grounds" = "#ffd166", "baseball stadiums" = "#ff6b6b", "ice hockey rinks" = "#7cc8ff", "American football fields" = "#ff9f43", "rugby pitches" = "#c792ea", "Australian rules grounds" = "#f78fb3", "golf courses" = "#b8e986" }
 
 [layers.source]
 type = "overpass"
 max_age_days = 30
 queries = [
-  { category = "Soccer stadiums",   query = 'nwr["leisure"="stadium"]["sport"="soccer"]' },
-  { category = "Cricket",           query = 'nwr["sport"="cricket"]' },
-  { category = "Baseball stadiums", query = 'nwr["leisure"="stadium"]["sport"="baseball"]' },
-  { category = "Ice hockey",        query = 'nwr["sport"="ice_hockey"]' },
-  { category = "American football", query = 'nwr["sport"="american_football"]' },
-  { category = "Rugby",             query = 'nwr["sport"~"^rugby_(union|league)$"]' },
-  { category = "Australian rules",  query = 'nwr["sport"="australian_football"]' },
-  { category = "Golf courses",      query = 'nwr["leisure"="golf_course"]' },
+  { category = "soccer stadiums",   query = 'nwr["leisure"="stadium"]["sport"="soccer"]' },
+  { category = "cricket grounds",   query = 'nwr["sport"="cricket"]' },
+  { category = "baseball stadiums", query = 'nwr["leisure"="stadium"]["sport"="baseball"]' },
+  { category = "ice hockey rinks",  query = 'nwr["sport"="ice_hockey"]' },
+  { category = "American football fields", query = 'nwr["sport"="american_football"]' },
+  { category = "rugby pitches",     query = 'nwr["sport"~"^rugby_(union|league)$"]' },
+  { category = "Australian rules grounds", query = 'nwr["sport"="australian_football"]' },
+  { category = "golf courses",      query = 'nwr["leisure"="golf_course"]' },
 ]
 
 [hud]
 mode = "labels"               # SOS draws the text, so the credit stays on screen while the globe turns
-title = "{category}"
-subtitle = "{count:,} places mapped"
+# "{count} {category}" names what was counted: "23,408 American football fields". Sport tags count each pitch.
+title = "{count:,} {category}"
 credit = "© OpenStreetMap contributors"   # OSM asks for an on-screen credit when its map is a video's main content

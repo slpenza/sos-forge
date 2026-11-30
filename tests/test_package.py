@@ -29,7 +29,7 @@ def test_length_label():
 
 
 def test_playlist_and_readme(tmp_path):
-    """Checks the playlist has a single-line {{ }} description with credits, fps for movies and verbatim extras, and the README carries deploy path, licences and checks. Covers playlist_text, readme_text, _table and size_label; this test is not itself tested."""
+    """Checks the playlist has a single-line {{ }} description with credits, fps for movies and verbatim extras, and the README carries deploy path, licences, checks and the as-of line only when the recipe gives one. Covers playlist_text, readme_text, as_of_paragraph, _table and size_label; this test is not itself tested."""
     r = load_recipe(write_recipe(tmp_path / "lunar", TOML))
     assert r.warnings == ["[playlist] 'bogus' is not a documented SOS playlist key"]
     lines = playlist_text(r, "moon_phases_4k.mp4", ["NASA SVS"]).splitlines()
@@ -42,6 +42,10 @@ def test_playlist_and_readme(tmp_path):
                "checks": [{"name": "x", "passed": True, "detail": "d"}]}
     md = readme_text(r, "moon_phases_4k.mp4", "ab" * 32, summary, ["NASA SVS"], ["CC BY-SA 4.0"], "lunar_phases")
     assert "/shared/sos/media/site-custom/lunar_phases/" in md and "| x | PASS | d |" in md and "- CC BY-SA 4.0" in md
+    assert "visualization.\n\nScience On a Sphere movie" in md
+    r.dataset["as_of"] = "Mapped as of 22 Nov 2026"
+    dated = readme_text(r, "moon_phases_4k.mp4", "ab" * 32, summary, ["NASA SVS"], ["CC BY-SA 4.0"], "lunar_phases")
+    assert "visualization.\n\nMapped as of 22 Nov 2026.\n\nScience On a Sphere movie" in dated
     assert size_label(4096) == "4k" and size_label(1000) == "1000x500"
     assert playlist_text(r, "m_h264.mp4", [], "h264").splitlines()[0] == "name = Lunar Phases (29.5-Day Synodic Cycle) (H.264)"
     assert "label = labels.txt\nlabelvisible = false" in playlist_text(r, "m.mp4", [], labels=True)
