@@ -169,7 +169,7 @@ def firms_csv(rows) -> bytes:
 
 
 def test_firms_reads_fires(tmp_path, monkeypatch):
-    """Checks the FIRMS source reads both satellites' open CSVs once (then from the cache), keeps detections at or above nominal confidence from the 24 hours before the latest one, reports that window as fires_from and fires_to, keeps fire radiative power, and refuses unknown satellites, periods and confidences, a row it can't read, and files with no detections. Covers firms_url, parse_firms and firms with stubbed HTTP; the live files are exercised by building fires_burning_now."""
+    """Checks the FIRMS source reads both satellites' open CSVs once (then from the cache), keeps detections at or above nominal confidence from the 24 hours before the latest one, reports that window as fires_from and fires_to, keeps fire radiative power, and refuses unknown satellites, periods and confidences, a row it can't read, and files with no detections. Covers firms_url, parse_firms and firms with stubbed HTTP; the live files are exercised by building day_of_fires."""
     from datetime import datetime, timezone
     from sosforge.sources import firms
     files = {
@@ -213,7 +213,7 @@ def usgs_doc(quakes, generated_ms=1795645454000) -> dict:
 
 
 def test_usgs_reads_quakes(tmp_path, monkeypatch):
-    """Checks the USGS source reads a summary feed once (then from the cache) as points with magnitude, depth and a strength about three times brighter per magnitude, keeps only earthquakes with a magnitude, reports the feed's 7-day window and its strongest quake, and refuses an unknown feed, a feed with no earthquakes and a document that isn't a feed. Covers parse_feed and usgs_quakes with stubbed HTTP; the live feed is exercised by building earthquakes_this_week."""
+    """Checks the USGS source reads a summary feed once (then from the cache) as points with magnitude, depth and a strength about three times brighter per magnitude, keeps only earthquakes with a magnitude, reports the feed's 7-day window and its strongest quake, and refuses an unknown feed, a feed with no earthquakes and a document that isn't a feed. Covers parse_feed and usgs_quakes with stubbed HTTP; the live feed is exercised by building week_of_earthquakes."""
     from datetime import datetime, timezone
     from sosforge.sources import usgs
     doc = usgs_doc([(178.6, -35.9, 10.0, 4.5, "earthquake", 1795642353545), (142.0, 38.0, 30.0, 6.5, "earthquake", 1795600000000),

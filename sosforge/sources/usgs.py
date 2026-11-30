@@ -42,7 +42,7 @@ def parse_feed(doc: dict) -> tuple[dict[str, np.ndarray], dict, dict]:
 
 @register_source("usgs_quakes")
 def usgs_quakes(opts: dict, ctx) -> PointTable:
-    """Fetch a USGS summary feed, such as 4.5_week (cached for max_age_minutes, default 10), and return its earthquakes as points, with quakes_from and quakes_to and the strongest magnitude for HUD templates. Tested by test_v3_sources.py::test_usgs_reads_quakes with stubbed HTTP; the live feed is exercised by building earthquakes_this_week."""
+    """Fetch a USGS summary feed, such as 4.5_week (cached for max_age_minutes, default 10), and return its earthquakes as points, with quakes_from and quakes_to and the strongest magnitude for HUD templates. Tested by test_v3_sources.py::test_usgs_reads_quakes with stubbed HTTP; the live feed is exercised by building week_of_earthquakes."""
     check_keys("source usgs_quakes", opts, {"feed", "max_age_minutes"})
     feed = str(opts.get("feed", "4.5_week"))
     level, _, span = feed.rpartition("_")

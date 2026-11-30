@@ -27,6 +27,9 @@ CODECS = ("mpeg4", "h264")
 # H.264 is also built until the target SOS site confirms which it plays (design/v0/v0.1.0.md).
 ENCODE_KEYS = {"codecs": ["mpeg4", "h264"], "crf": 18, "preset": "slow", "bitrate": None}
 HOOK_KEYS = {"module": "recipe.py"}
+# Words true only on the day a dataset is built: a dataset is a snapshot, so its name says when (design/v0/v0.9.25.md).
+RELATIVE_TIME = re.compile(r"\b(now|today|tonight|yesterday|tomorrow|this\s+(?:week|month|year)|current(?:ly)?|latest"
+                           r"|recent(?:ly)?)\b", re.IGNORECASE)
 TOP_KEYS = {"dataset", "animation", "hud", "encode", "playlist", "assets", "layers", "hooks"}
 SOS_PLAYLIST_KEYS = {"animate", "audio", "category", "creator", "duration", "endframe", "firstdwell", "fps",
                      "keywords", "label", "lastdwell", "layer", "layerdata", "majorcategory", "pip", "pipheight",
@@ -53,6 +56,17 @@ def check_keys(section: str, given: dict, allowed: dict | set) -> None:
 def is_number(v) -> bool:
     """Return True for an int or float that isn't a bool. Tested by test_recipe.py::test_unknown_keys_suggest_fix's anchor cases."""
     return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def check_timeless(dataset: dict, hud: dict) -> None:
+    """Raise RecipeError when the name, slug, stem, HUD title or subtitle says a time relative to the build, such as "now" or "this week", ignoring {build values}. Tested by test_recipe.py::test_titles_refuse_relative_time."""
+    for section, key, text in (("dataset", "name", dataset["name"]), ("dataset", "slug", dataset["slug"]),
+                               ("dataset", "stem", dataset["stem"]), ("hud", "title", hud["title"]),
+                               ("hud", "subtitle", hud["subtitle"])):
+        words = re.sub(r"\{[^}]*\}", " ", str(text or "")).replace("_", " ")
+        if m := RELATIVE_TIME.search(words):
+            raise RecipeError(f"[{section}] {key} says \"{m.group(0)}\", which is wrong once the dataset is built; "
+                              f"say when instead, such as a date from the data")
 
 
 def with_defaults(section: str, given: dict, schema: dict) -> dict:
@@ -179,6 +193,7 @@ def load_recipe(ref: str | Path) -> Recipe:
         if not (is_number(a) or (isinstance(a, list) and len(a) == 2 and all(is_number(x) for x in a))):
             raise RecipeError(f"[hud] anchors must be longitudes, or [lon, lat] pairs for a panel at its own latitude; "
                               f"got {a!r}")
+    check_timeless(dataset, hud)
     if hud["credit"] and hud["mode"] == "panels":
         raise RecipeError("[hud] credit is shown at the end of every SOS label, which painted panels hide; "
                           "set mode = \"labels\" so it is on screen")

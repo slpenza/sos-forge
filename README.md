@@ -46,8 +46,8 @@ release zips, the recipes' dates, the docs Help answers from, `ask.lock.json` an
 | `getting_richer` | 40 s, 1820 to 2022: average income per person in every country, on a log colour scale with a legend | Maddison Project Database 2023 via Our World in Data (CC BY 4.0); Natural Earth |
 | `living_longer` | 30 s, 1950 to 2023: life expectancy at birth in every country, with a legend | UN WPP (CC BY 3.0 IGO), through Our World in Data (CC BY 4.0); Natural Earth |
 | `cities_growing` | 22 s, 1975 to 2030: about 11,700 urban centres glowing by population, with projections marked | GHSL Urban Centre Database R2024A, European Commission JRC (CC BY 4.0) |
-| `earthquakes_this_week` | Still image: every earthquake of M4.5 or more in the 7 days before the build, over the seafloor, named with its date | USGS earthquake feed (public domain) |
-| `fires_burning_now` | Still image: every fire detected from orbit in the 24 hours before the build, named with its date | NASA FIRMS, VIIRS on NOAA-20 and NOAA-21 |
+| `week_of_earthquakes` | Still image: every earthquake of M4.5 or more in the 7 days before the build, over the seafloor, named with its date | USGS earthquake feed (public domain) |
+| `day_of_fires` | Still image: every fire detected from orbit in the 24 hours before the build, named with its date | NASA FIRMS, VIIRS on NOAA-20 and NOAA-21 |
 | `where_people_live` | Still image: how many people live where, 8.2 billion in 2025, on a log scale with a legend | GHS-POP R2023A, European Commission JRC (CC BY 4.0) |
 | `my_activities` | Still image: your GPS tracks glowing on the globe, with a zoomed inset | Your own GPX/TCX/FIT files (e.g. a fitness app's bulk export) |
 | `my_360_video` | Your 360 camera's video as a movie, as long as the clip, with its title as SOS labels | Your own stitched 360 video |

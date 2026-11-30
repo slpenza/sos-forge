@@ -57,7 +57,7 @@ def parse_firms(text: str, min_confidence: str = "nominal") -> dict[str, list]:
 
 @register_source("firms")
 def firms(opts: dict, ctx) -> PointTable:
-    """Fetch each satellite's open FIRMS CSV for the period (cached for max_age_minutes, default 60) and return the detections from that many hours before the latest one, as points with fire radiative power, plus fires_from and fires_to, the period's start and the latest acquisition time. The files reach further back than they're named for (a "24h" file held 43 hours), so the cut keeps the title true. Tested by test_v3_sources.py::test_firms_reads_fires with stubbed HTTP; the live files are exercised by building fires_burning_now."""
+    """Fetch each satellite's open FIRMS CSV for the period (cached for max_age_minutes, default 60) and return the detections from that many hours before the latest one, as points with fire radiative power, plus fires_from and fires_to, the period's start and the latest acquisition time. The files reach further back than they're named for (a "24h" file held 43 hours), so the cut keeps the title true. Tested by test_v3_sources.py::test_firms_reads_fires with stubbed HTTP; the live files are exercised by building day_of_fires."""
     check_keys("source firms", opts, {"satellites", "period", "min_confidence", "max_age_minutes"})
     sats = list(opts.get("satellites", list(SATELLITES)))
     period = opts.get("period", "24h")

@@ -53,6 +53,23 @@ def test_unknown_keys_suggest_fix(tmp_path, snippet, msg):
         make_layers(make_context(r, BuildOptions()))
 
 
+@pytest.mark.parametrize("dataset,hud,msg", [
+    ('name = "Fires Burning Now, {fires_to:%d %b}"\nslug = "fires"', "", 'name says "Now"'),
+    ('name = "Fires, {fires_to:%d %b}"\nslug = "fires_burning_now"', "", 'slug says "now"'),
+    ('name = "Fires"\nstem = "fires_this_week"', "", 'stem says "this week"'),
+    ('name = "Quakes"', 'title = "Earthquakes This\\nWeek"', 'title says "This\nWeek"'),
+    ('name = "Quakes"', 'subtitle = "The latest {count}"', 'subtitle says "latest"'),
+    ('name = "Aurora"', 'title = "Aurora tonight"', 'title says "tonight"'),
+])
+def test_titles_refuse_relative_time(tmp_path, dataset, hud, msg):
+    """Checks a name, slug, stem, HUD title or subtitle saying a time relative to the build is refused, and that build values, ocean currents and a known-good name pass. Covers check_timeless; this test is not itself tested."""
+    layer = '\n[[layers]]\ntype = "basemap"\ncolor = "#000000"\n'
+    with pytest.raises(RecipeError, match=msg):
+        load_recipe(write_recipe(tmp_path / "bad", f"[dataset]\n{dataset}\n[hud]\n{hud}{layer}"))
+    for name in ("A Week of Earthquakes, {now:%d %b %Y}", "Ocean Currents", "Where 8 Billion People Live"):
+        load_recipe(write_recipe(tmp_path / "ok", f'[dataset]\nname = "{name}"\nslug = "ok"\n{layer}'))
+
+
 def test_hook_registers_layer_and_values(tmp_path):
     """Checks recipe.py can register a custom layer and supply HUD values that templates use. Covers _load_hooks, register_layer, Recipe.hook and FrameRenderer.values; this test is not itself tested."""
     hook = '''
