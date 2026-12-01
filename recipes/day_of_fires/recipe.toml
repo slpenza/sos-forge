@@ -32,7 +32,9 @@ halo_gain = 0.05
 halo_strength = 0.5
 
 [hud]
-anchors = [-20, 90, -140]   # open ocean at 30S: South Atlantic, Indian, South Pacific
+# The same spots as A Week of Earthquakes, whose panel is as wide: each at least 2 degrees from land on Natural
+# Earth's 50m map, and off Where 8 Billion People Live's spots, where a 50-degree panel would reach Namibia.
+anchors = [[-162.5, 37.5], [-122.5, -42.5], [-17.5, -35], [80, -32.5]]
 width_deg = 50              # wide enough for the subtitle to stay readable
 title = "A day of fires"
 subtitle = "{count:,} detections in the 24 hours to {fires_to:%d %b %H:%M} UTC"

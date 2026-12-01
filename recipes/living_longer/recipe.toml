@@ -38,8 +38,11 @@ max = 85
 colormap = "sea"
 legend_title = "Life expectancy at birth (years)"
 legend_format = "{:,.0f}"
+legend_lat = -42            # 12 degrees under each title; at 16 the North Pacific and Indian copies reach islands
 
 [hud]
-anchors = [-20, 90, -140]   # open ocean at 30S: South Atlantic, Indian, South Pacific
+# One title in each ocean with room for it, as in Where 8 Billion People Live: North Pacific, South Pacific,
+# South Atlantic and Indian, each panel at least 2 degrees from land on Natural Earth's 50m map.
+anchors = [[-160, 42.5], [-115, -40], [-12.5, -30], [82.5, -30]]
 title = "{year}"
 subtitle = "Life expectancy at birth"

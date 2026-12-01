@@ -32,7 +32,10 @@ halo_gain = 0.14
 halo_strength = 0.8
 
 [hud]
-anchors = [-20, 90, -140]   # open ocean at 30S: South Atlantic, Indian, South Pacific
+# One title in each ocean, each panel at least 2 degrees from land on Natural Earth's 50m map. This panel is 50
+# degrees wide, so it sits off Where 8 Billion People Live's spots: there it would reach Namibia, come within 2
+# degrees of land in the North Pacific and Indian Ocean, and cover the glow of quakes in both Pacifics.
+anchors = [[-162.5, 37.5], [-122.5, -42.5], [-17.5, -35], [80, -32.5]]
 width_deg = 50              # wide enough for the subtitle to stay readable
 title = "A week of earthquakes"
 subtitle = "{count} of magnitude 4.5+ to {quakes_to:%d %b}, strongest {strongest:.1f}"
