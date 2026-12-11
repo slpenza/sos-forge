@@ -41,6 +41,16 @@ def test_nothing_here_deploys():
 
 
 ROOT = WORKFLOWS.parents[1]
+
+
+def test_dependabot_updates_actions_only():
+    """Checks dependabot.yml asks for version updates to the workflows' actions alone, monthly, in one group. Covers .github/dependabot.yml as written; that GitHub opens the pull request is not tested here."""
+    lines = [line.strip() for line in (ROOT / ".github" / "dependabot.yml").read_text().splitlines()
+             if line.strip() and not line.lstrip().startswith("#")]
+    assert [line for line in lines if line.startswith("- package-ecosystem:")] == ["- package-ecosystem: github-actions"]
+    assert "interval: monthly" in lines and 'patterns: ["*"]' in lines
+
+
 # The two pip commands the release may run (design/v0/v0.9.36.md): the hash-locked file, then this checkout with nothing fetched.
 LOCKED_INSTALL = ("python -m pip install --require-hashes -r requirements-release.txt",
                   "python -m pip install --no-deps --no-build-isolation -e .")

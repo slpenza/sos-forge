@@ -1,0 +1,12 @@
+# The workflows' actions float on major tags (@v7), so a new major only arrives by hand, as v0.9.35's did: Dependabot's
+# version updates ask for it instead, grouped into one pull request a month at most (design/v0/v0.9.37.md).
+# requirements-release.txt is rewritten by tools/pylock.sh, not here, and Dependabot's alerts still read it.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
