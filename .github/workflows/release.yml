@@ -35,7 +35,7 @@ jobs:
     env:
       PYPI_PUBLISH: ${{ secrets.PYPI_PUBLISH }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           fetch-tags: true
@@ -44,7 +44,7 @@ jobs:
       - name: The tag is a scoped version
         run: python3 tools/scope.py --release "$GITHUB_REF_NAME"
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
       - name: Install
