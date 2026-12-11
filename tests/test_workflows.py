@@ -38,3 +38,53 @@ def test_nothing_here_deploys():
         text = f.read_text()
         assert "aws-actions/configure-aws-credentials" not in text and "cdk deploy" not in text, f.name
         assert not uses(text, "secrets") & {"AWS_DEPLOY_ROLE_ARN", "SOS_STATUS_BUCKET", "SOS_SUGGEST_TEST", "ASK_UPLOAD_KEY"}, f.name
+
+
+ROOT = WORKFLOWS.parents[1]
+# The two pip commands the release may run (design/v0/v0.9.36.md): the hash-locked file, then this checkout with nothing fetched.
+LOCKED_INSTALL = ("python -m pip install --require-hashes -r requirements-release.txt",
+                  "python -m pip install --no-deps --no-build-isolation -e .")
+
+
+def locked() -> dict[str, tuple[str, int]]:
+    """Return requirements-release.txt as {normalized name: (pinned version, number of hashes)}. Helper for the lock tests below; its parsing is exercised by them on the real file, not on a fixture."""
+    found: dict[str, tuple[str, int]] = {}
+    name = None
+    for line in (ROOT / "requirements-release.txt").read_text().splitlines():
+        m = re.match(r"^([A-Za-z0-9][A-Za-z0-9._-]*)==([^\s;\\]+)", line)
+        if m:
+            name = re.sub(r"[-_.]+", "-", m.group(1)).lower()
+            found[name] = (m.group(2), 0)
+        elif name and "--hash=sha256:" in line:
+            found[name] = (found[name][0], found[name][1] + 1)
+    return found
+
+
+def test_release_installs_only_from_the_lock():
+    """Checks every pip install the release runs is one of the two locked commands, every locked package has a hash, and release.sh builds without isolation. Covers release.yml, tools/release.sh and requirements-release.txt as written; that pip refuses an unhashed package is pip's, and the release run's install shows it."""
+    for line in (WORKFLOWS / "release.yml").read_text().splitlines():
+        if line.lstrip().startswith("#"):
+            continue
+        for command in re.findall(r"python3? -m pip install[^&\n]*", line):
+            assert command.strip() in LOCKED_INSTALL, command.strip()
+    lock = locked()
+    assert lock and all(hashes for _, hashes in lock.values()), [n for n, (_, h) in lock.items() if not h]
+    script = [line for line in (ROOT / "tools" / "release.sh").read_text().splitlines() if not line.lstrip().startswith("#")]
+    assert all("--no-isolation" in line for line in script if "-m build" in line)
+
+
+def test_lock_covers_pyproject():
+    """Checks requirements-release.txt pins a version of everything pyproject.toml needs to run, test and build that its own specifier allows, plus build. Covers pyproject.toml against the lock, so a changed dependency fails here until tools/pylock.sh is run; transitive packages are pip's to check at install."""
+    import tomllib
+
+    from packaging.requirements import Requirement
+
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    needs = (project["project"]["dependencies"] + project["project"]["optional-dependencies"]["dev"]
+             + project["build-system"]["requires"] + ["build"])
+    lock = locked()
+    for spec in needs:
+        req = Requirement(spec)
+        name = re.sub(r"[-_.]+", "-", req.name).lower()
+        assert name in lock, f"requirements-release.txt misses {req.name}: run tools/pylock.sh"
+        assert req.specifier.contains(lock[name][0], prereleases=True), f"{req.name} {lock[name][0]} is outside {req.specifier}: run tools/pylock.sh"

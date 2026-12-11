@@ -4,7 +4,8 @@
 # its scope doc, and a tag that disagrees with pyproject's version; then it tests, builds the sdist and
 # wheel, and publishes a GitHub Release whose notes are the scope doc.
 #
-# Needs: python3 with the dev extras and `build` installed, and gh signed in (GH_TOKEN in CI).
+# Needs: python3 with requirements-release.txt installed (pip install --require-hashes -r requirements-release.txt), and
+# gh signed in (GH_TOKEN in CI).
 # It deploys nothing. sos.stevenpenza.com is built from a pinned sos-forge tag and deployed by its own private repo,
 # sos-site, which also uploads Help's docs to Ask & Answer (design/v0/v0.9.0.md).
 # Datasets (MP4/JPG) are not built here: bundle them and attach them to a data-YYYY-MM release on this repo, where
@@ -22,7 +23,8 @@ version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", 
 
 python3 -m pytest -q
 rm -rf dist-pkg
-python3 -m build --outdir dist-pkg
+# Without isolation: the build backend is the locked setuptools, not one fetched from PyPI (design/v0/v0.9.36.md).
+python3 -m build --no-isolation --outdir dist-pkg
 
 major=${tag#v}; major=${major%%.*}
 if gh release view "$tag" >/dev/null 2>&1; then
