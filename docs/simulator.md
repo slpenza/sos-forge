@@ -23,7 +23,8 @@ and the address names the version, so a link opens it again.
 | **Visitor** | Eye level for an adult standing 1.2 m from a 6-foot sphere. The text panels at 30° south sit at that height |
 | **Spin** | Turns the dataset about its poles, as a sphere set to rotate would |
 | **Labels** | Shows or hides the dataset's SOS labels on the sphere, as the iPad's Display Elements list does |
-| Space | Play or pause |
+| **Space** | Puts stars behind the sphere instead of the darkened room it stands in |
+| Space bar | Play or pause |
 
 ## Check your own dataset
 
