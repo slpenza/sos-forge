@@ -30,3 +30,8 @@ recipes/my_360_video/data/*
 
 # The private values the pre-commit hook refuses (stevenpenza.com secrets standard); a link into ~/SOS/Outreach.
 .private-terms
+
+# Claude Code's own local files: the owner's permissions and the worktrees it makes. Named here, not only in a global
+# ignore, so no clone can commit them (design/v0/v0.9.39.md; stevenpenza.com's secrets standard, its design/v0/v0.7.208.md).
+.claude/settings.local.json
+.claude/worktrees/

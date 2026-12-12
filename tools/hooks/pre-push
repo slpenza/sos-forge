@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Test a v* tag before git sends it (design/v0/v0.9.39.md; stevenpenza.com's release standard, its design/v0/v0.7.205.md).
+#
+# Pushing a tag starts the release, and a pushed tag is never moved or deleted, so this is the last moment a bad one
+# can still be deleted for free. On the tagged commit it runs what tools/release.sh refuses and tests before it builds:
+# the tag held to pyproject.toml (and sosforge/meta.py, which the User-Agent reads), its scope doc, a clean tree, and
+# the suite. A push without a v* tag goes out unchecked.
+#
+# Skip it: git push --no-verify
+set -euo pipefail
+
+root=$(git rev-parse --show-toplevel)
+zero=0000000000000000000000000000000000000000
+py="$root/.venv/bin/python"; [ -x "$py" ] || py=python3
+
+fail() { printf '\nBLOCKED: pre-push\n\n  %s\n\n' "$1" >&2; exit 1; }
+
+# The refs come on stdin and are read from fd 3, so the suite below can't swallow the lines after the one being checked.
+while read -r _ local_sha remote_ref _ <&3; do
+  case "$remote_ref" in refs/tags/v*) ;; *) continue ;; esac
+  [ "$local_sha" = "$zero" ] && continue
+  tag=${remote_ref#refs/tags/}
+
+  # The suite runs on the working tree, so it has to be the tagged commit.
+  [ "$(git rev-parse "$local_sha^{commit}")" = "$(git rev-parse HEAD)" ] \
+    || fail "$tag is not HEAD: check out the commit it names and push from there, so the suite is its own"
+  version=$(cd "$root" && "$py" -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+  [ "$tag" = "v$version" ] || fail "$tag does not match the version in pyproject.toml ($version)"
+  meta=$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' "$root/sosforge/meta.py")
+  [ "$tag" = "v$meta" ] || fail "$tag does not match VERSION in sosforge/meta.py ($meta)"
+  (cd "$root" && "$py" tools/scope.py --release "$tag") || fail "$tag carries no scope doc of its own; it stays local"
+  [ -z "$(git -C "$root" status --porcelain)" ] \
+    || fail "the tree has changes, so the suite would not be $tag's; commit or stash them (git status)"
+
+  echo "== pre-push: $tag ==" >&2
+  # Without this Mac's git config, as on the release's runner, so a test that leans on it fails here rather than in CI.
+  (cd "$root" && GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null "$py" -m pytest -q) \
+    || fail "the suite failed; $tag stays local"
+done 3<&0
+
+exit 0
