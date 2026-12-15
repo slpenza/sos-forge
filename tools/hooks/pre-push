@@ -8,6 +8,9 @@
 #
 # Skip it: git push --no-verify
 set -euo pipefail
+# In a linked worktree git hands its hooks an absolute GIT_DIR, which would point every git command below, the tests'
+# scratch repos included, at this repo; without it, git finds each repo from its folder (design/v0/v0.9.40.md).
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 
 root=$(git rev-parse --show-toplevel)
 zero=0000000000000000000000000000000000000000
