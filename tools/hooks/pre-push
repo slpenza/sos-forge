@@ -34,6 +34,11 @@ while read -r _ local_sha remote_ref _ <&3; do
   (cd "$root" && "$py" tools/scope.py --release "$tag") || fail "$tag carries no scope doc of its own; it stays local"
   [ -z "$(git -C "$root" status --porcelain)" ] \
     || fail "the tree has changes, so the suite would not be $tag's; commit or stash them (git status)"
+  # A tag with nothing to ship never reaches GitHub: its version goes out on main untagged, and the next tag that ships
+  # carries it (design/v0/v0.9.41.md, after stevenpenza.com's v0.7.268.md).
+  ship=$(cd "$root" && "$py" tools/ships.py "$tag")
+  [ "$ship" = "deploy=true" ] \
+    || fail "$tag changes nothing the release ships, so it isn't released; push main without it and delete it: git tag -d $tag"
 
   echo "== pre-push: $tag ==" >&2
   # Without this Mac's git config, as on the release's runner, so a test that leans on it fails here rather than in CI.

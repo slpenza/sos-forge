@@ -60,6 +60,17 @@ def test_a_v_tag_is_held_to_head_and_the_version(tmp_path):
     assert done.returncode == 1 and "sosforge/meta.py" in done.stderr
 
 
+def test_a_v_tag_with_nothing_to_ship_is_refused_before_the_suite(tmp_path):
+    """Checks a v* tag at HEAD, at its version, scoped and on a clean tree, is blocked when tools/ships.py says it ships nothing, naming git tag -d, and the suite never starts. Covers the hook's use of ships.py through stand-ins for it and the scope check; ships.py's own reading is tools/test_ships.py's."""
+    (tmp_path / "tools").mkdir()
+    (tmp_path / "tools" / "scope.py").write_text("")
+    (tmp_path / "tools" / "ships.py").write_text('print("deploy=false")\n')
+    head, _ = repo(tmp_path)   # commits the stand-ins with its first commit, so the tree is clean
+    done = push(tmp_path, ("refs/tags/v1.2.3", head))
+    assert done.returncode == 1 and "changes nothing the release ships" in done.stderr and "git tag -d v1.2.3" in done.stderr
+    assert "== pre-push:" not in done.stderr
+
+
 def test_claude_local_files_are_ignored_by_the_repo_itself():
     """Checks the repo's own .gitignore, not a global ignore or .git/info/exclude, keeps out .claude/settings.local.json and .claude/worktrees/. Covers what git check-ignore reports as the matching file; a fresh clone's reading is stevenpenza.com's secrets check."""
     found = subprocess.run(["git", "check-ignore", "-v", "--no-index", ".claude/settings.local.json", ".claude/worktrees/x"],
