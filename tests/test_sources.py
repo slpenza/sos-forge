@@ -103,7 +103,7 @@ def test_overpass_dates_the_map_by_its_oldest_query(tmp_path, monkeypatch):
     monkeypatch.setattr(op, "http_request", lambda url, data=None, **kw: f"{op.HEADER}\n1\t2\t1\tnode\n".encode())
     monkeypatch.setattr(op.time, "sleep", lambda s: None)
     spec = {"type": "overpass", "queries": [{"category": "A", "query": 'nwr["a"="1"]'},
-                                            {"category": "B", "query": 'nwr["b"="2"]'}]}
+                                            {"category": "B", "query": 'nwr["b"="2"]'}], "max_age_days": 1e6}
     first = load_source(spec, ctx_for(tmp_path))
     files = sorted((cache_root() / "sources" / "overpass").glob("*.tsv"))
     old, newer = datetime(2026, 11, 22, 20, 31, tzinfo=timezone.utc), datetime(2026, 11, 22, 20, 49, tzinfo=timezone.utc)
