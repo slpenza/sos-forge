@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from scope import is_code, is_scope, problems, release_problem
+from scope import is_code, is_scope, owner_quotes, problems, quotes, release_problem
 
 SCOPE = "design/v0/v0.1.0.md"
 CODE = "site/index.html"
@@ -106,6 +106,49 @@ class Problems(unittest.TestCase):
         self.assertIn("…", found[0])
         self.assertNotIn("site/11.js", found[0])
 
+
+
+class OwnerQuotes(unittest.TestCase):
+    def test_a_quote_of_the_owner_is_found(self):
+        """The forms the docs used before v0.7.308. Tested: after a colon with a date, after said, asked, chose and asked to, in a bracket, after the owner's yes, in curly marks, and with a version number on the way."""
+        for line in ('Steve, 2026-01-02 at 10:15 EST: "make it blue".',
+                     'Steve said "make it blue".',
+                     'Steve asked "why is it blue?"',
+                     'The owner chose "the blue one" on Monday.',
+                     'The owner asked on 2026-01-02 to "make it blue".',
+                     'Steve asked for a check (2026-01-02, "yes").',
+                     'The owner\'s yes: "prepare v0.1.0".',
+                     'Steve: “make it blue”.',
+                     'Steve, shown v0.1.0 both ways: "blue".'):
+            self.assertEqual(len(quotes(line)), 1, line)
+
+    def test_a_quote_is_named_by_its_line(self):
+        """A quote wrapped over a line, then a second one. Tested: the line each opens on and its first words."""
+        doc = '# v0.1.0\n\nSteve, 2026-01-02,\nasked again: "make it\nblue".\n\nThe owner said "go".\n'
+        self.assertEqual(quotes(doc), [(4, '"make it'), (7, '"go')])
+
+    def test_plain_words_and_labels_pass(self):
+        """What a doc may still say. Tested: the owner's choice in plain words, a label on their page, a button they press, a quoted message from a tool, a quote in the next paragraph or sentence, code, and a longer name."""
+        for line in ("Steve chose the blue one, since it reads better at night.",
+                     'The owner\'s page says "Drifted" beside it.',
+                     'The owner presses "Confirm" and the alert goes.',
+                     'The hook said "BLOCKED: scope".',
+                     'Steve chose blue.\n\nThe page said: "blue".',
+                     'Steve chose blue. The page said "blue".',
+                     'The owner links appear by the same `data-auth="in"`.',
+                     'Stevenson said "blue".'):
+            self.assertEqual(quotes(line), [], line)
+
+    def test_only_scope_docs_are_held_to_it(self):
+        """Canvases and code may hold what they like. Tested: two docs in one problem naming both, the same words in a page and a canvas folder, and nothing added."""
+        said = 'Steve: "make it blue".'
+        found = owner_quotes({SCOPE: said, "design/v0/v0.1.1.md": "x\n" + said, CODE: said, "design/dashboard/notes.md": said})
+        self.assertEqual(len(found), 1)
+        self.assertIn(f"{SCOPE}:1", found[0])
+        self.assertIn("design/v0/v0.1.1.md:2", found[0])
+        self.assertNotIn(CODE, found[0])
+        self.assertNotIn("dashboard", found[0])
+        self.assertEqual(owner_quotes({}), [])
 
 
 class Release(unittest.TestCase):

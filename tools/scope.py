@@ -6,13 +6,15 @@ Run: python3 -m unittest tools/test_scope.py
 A version is scoped as markdown under `design/v<major>/`, committed with the
 code it scopes. That used to be a line in CLAUDE.md, which is to say a rule that
 held exactly as often as it was remembered; here it is three questions a hook
-can answer off the staged paths alone:
+can answer off the staged paths, and one off each new doc's words:
 
   does a code change carry a scope doc     — the rule
   does a scope doc carry code              — never a scoping-only commit ahead
                                              of the build
   is a NEW scope doc markdown, vX.Y.Z     — not a canvas page, not an HTML
                                              design doc
+  does a NEW scope doc quote the owner     — it says what was decided and why,
+                                             in its own words
 
 What it cannot answer is whether the doc says anything. That part stays a
 matter of writing it.
@@ -90,6 +92,39 @@ def problems(paths, added=None):
     return found
 
 
+# v0.9.43 — the owner named, then their words in quotation marks: after a colon, a comma or a bracket, or after a verb
+# of saying or asking. A label on a page they own isn't their words, so a possessive counts only before words like "yes".
+OWNER_QUOTE = re.compile(
+    r"""\b(?:Steve|[Tt]he\ owner)\b(?!['’]s\s(?!(?:own\s)?(?:words|yes|answer|choice|request|reply|pick|question)\b))
+        (?:[^.“”"`|\n]|\.(?=\S)|\n(?!\s*\n)){0,140}?
+        (?:[:,(]\s*|\b(?:said|says|asked|answered|chose|picked|wrote|replied)\s+|\bask(?:ed|s)\b[^.“”"`|]{0,60}?\b(?:to|for|why)\s+)
+        (?P<quote>["“](?=\w)[^"”\n]{0,50})""", re.X)
+
+
+def is_doc(path):
+    """Whether a path is markdown in a version folder. Tested through owner_quotes: a version's doc counts, a page and a canvas folder do not."""
+    return bool(VERSION_DIR.match(path)) and path.endswith(".md")
+
+
+def quotes(text):
+    """[(line number, the quote's first words)] for each place a doc's text quotes the owner. Tested: a quote after a colon, a verb, a bracket and a line break, two in one doc, and the owner's choice in plain words, a page's label, a quote of someone else and one in the next paragraph all passing."""
+    return [(text.count("\n", 0, m.start("quote")) + 1, m["quote"]) for m in OWNER_QUOTE.finditer(text)]
+
+
+def owner_quotes(docs):
+    """The quotes of the owner in {path: text} of the scope docs a commit adds, as one problem naming each file and line. Tested: two docs in one problem, the same words outside a version folder, and nothing added."""
+    hits = [f"    {p}:{n}  {q[:50]}" for p in sorted(docs) if is_doc(p) for n, q in quotes(docs[p])]
+    if not hits:
+        return []
+    return ["a scope doc doesn't quote the owner: say what was decided and why, "
+            "in its own words:\n" + "\n".join(hits)]
+
+
+def staged_text(path):
+    """What the index holds at path. Not tested: shells out to git, so the scope doc records a run in a scratch repo instead."""
+    return subprocess.run(["git", "show", f":{path}"], capture_output=True, text=True, check=True).stdout
+
+
 # v0.5.0 — what a release tag looks like. Releasing is pushing one.
 TAG = re.compile(r"^v(\d+)\.\d+\.\d+$")
 
@@ -125,7 +160,9 @@ def staged(filt="ACMR"):
 
 def main():
     """Report every problem with the staged set and fail if there is one. Not tested: the exit code and the message, which the hook and the committer read."""
-    found = problems(staged(), added=set(staged("A")))
+    added = set(staged("A"))
+    found = (problems(staged(), added=added)
+             + owner_quotes({p: staged_text(p) for p in added if is_doc(p)}))
     if not found:
         return 0
     print("\nBLOCKED: scope\n", file=sys.stderr)
