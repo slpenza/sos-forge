@@ -1,0 +1,47 @@
+# Magnetic Field Strength: how strong Earth's magnetic field is at the surface, computed from the World Magnetic Model
+# 2025's published coefficients for the start of 2027. NOAA's catalog already has the field's lines, its compass
+# directions and its declination; this is the strength, which shows the weak patch over South America and the South
+# Atlantic. The model covers 2025 to 2030: change `year` to move the picture.
+
+[dataset]
+name = "Magnetic Field Strength"
+slug = "magnetic_field_strength"
+description = "How strong Earth's magnetic field is at the surface: bright where it is strong, dark where it is weak. It is weakest over South America and the South Atlantic, where satellites passing overhead meet more radiation, and strongest toward the magnetic poles. Computed from the World Magnetic Model for the start of 2027."
+output = "texture"
+width = 4096
+
+[playlist]
+subcategory = "Earth"
+
+[[layers]]
+type = "basemap"
+name = "blue_marble_relief"
+brightness = 0.13
+saturation = 0.0            # grey, so the only colour on the globe is the field's
+
+[[layers]]
+type = "grid"
+source = { type = "wmm", year = 2027 }
+min = 20
+max = 70
+colormap = "wealth"
+opacity = 0.85
+contour_step = 5
+contour_km = 22
+contour_opacity = 0.35
+legend = true
+legend_title = "Field strength, microtesla (µT)"
+legend_anchors = [[-43.5, 20.2], [-160, 30.5], [-122.5, -52], [82.5, -42]]
+
+[[layers]]
+type = "field_marks"        # recipe.py: coastlines, both magnetic poles and the weak patch, placed from the same field
+weak_below = 25             # microtesla: the line drawn round the weak patch
+
+[hud]
+# One title and legend in each ocean, covering no land on Natural Earth's 50m map. None is in the South Atlantic, which
+# is the weak patch's own: its label sits on the patch's southern edge, clear of its weakest part.
+anchors = [[-43.5, 31.5], [-160, 42.5], [-122.5, -40], [82.5, -30]]
+width_deg = 34
+height_deg = 9
+title = "Earth's magnetic field"
+subtitle = "Strength at the surface, {field_year:.0f}"

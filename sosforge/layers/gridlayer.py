@@ -1,5 +1,5 @@
 """Grid layer: a gridded field (for example NOAA's aurora forecast, or where people live) drawn as a coloured glow or
-overlay, on a linear or log scale, with an optional legend."""
+overlay, on a linear or log scale, with optional contour lines and an optional legend."""
 from __future__ import annotations
 
 import cv2
@@ -8,7 +8,7 @@ import numpy as np
 from ..checks import Check
 from ..colormaps import colormap
 from ..density import spherical_gaussian
-from ..grid import lon_lat_axes
+from ..grid import angular_radius_px, lon_lat_axes, parse_color
 from ..legend import Legend, legend_points, scale01
 from ..recipe import REQUIRED, RecipeError
 from ..registry import register_layer
@@ -34,13 +34,26 @@ def sample_field(field: GridField, width: int, height: int) -> np.ndarray:
     return cv2.remap(padded, map_x, map_y, cv2.INTER_LINEAR, borderMode=border)
 
 
+def contour_lines(v: np.ndarray, step: float, width_px: float) -> np.ndarray:
+    """Return 0..1 coverage of lines wherever a map crosses a multiple of step, width_px meridional pixels wide on the globe at every latitude, with none on level ground. Tested by test_v3_layers.py::test_grid_contours."""
+    h, w = v.shape
+    _lon, lat = lon_lat_axes(w, h)
+    dy = np.gradient(v, axis=0)
+    dx = (np.roll(v, -1, axis=1) - np.roll(v, 1, axis=1)) / 2.0 / np.maximum(np.cos(lat), 0.01)[:, None]
+    slope = np.hypot(dx, dy)
+    away = np.abs(v - np.round(v / step) * step) / np.maximum(slope, 1e-9)   # pixels to the nearest line
+    level = slope <= 1e-7 * float(np.ptp(v))                                 # flat ground on a multiple isn't a line
+    return np.where(level, 0.0, np.clip(width_px / 2.0 + 0.5 - away, 0.0, 1.0)).astype(np.float32)
+
+
 @register_layer("grid")
 class GridLayer(Layer):
     """Coloured overlay of a gridded field, added as light (the colour carries the strength) or laid over the canvas (the value sets coverage). Tested by test_v3_layers.py::test_grid_layer_glows_and_reports_times."""
 
     OPTIONS = {"source": REQUIRED, "colormap": "aurora", "min": None, "max": None, "gamma": 1.0, "opacity": 1.0,
                "blend": "add", "smooth_km": 0.0, "body_radius_km": 6371.0088, "attribution": None, "scale": "linear",
-               "legend": False, "legend_title": "", "legend_format": "{:,.0f}", "legend_lat": -46.0, "legend_anchors": None}
+               "legend": False, "legend_title": "", "legend_format": "{:,.0f}", "legend_lat": -46.0, "legend_anchors": None,
+               "contour_step": None, "contour_km": 25.0, "contour_color": "#ffffff", "contour_opacity": 0.5}
 
     def __init__(self, spec, ctx, index):
         """Validate the blend mode and the scale. Tested by test_v3_layers.py::test_grid_layer_glows_and_reports_times and test_grid_log_scale_and_legend."""
@@ -51,6 +64,8 @@ class GridLayer(Layer):
             raise RecipeError("grid scale must be 'linear' or 'log'")
         if self.opts["scale"] == "log" and any(self.opts[k] is not None and float(self.opts[k]) <= 0 for k in ("min", "max")):
             raise RecipeError("a log-scale grid needs min and max above 0")
+        if self.opts["contour_step"] is not None and float(self.opts["contour_step"]) <= 0:
+            raise RecipeError("grid contour_step must be above 0")
         self._field = None
 
     def _load(self) -> GridField:
@@ -79,6 +94,9 @@ class GridLayer(Layer):
         k = np.float32(o["opacity"])
         self.store.put("rgb", (colormap(a, o["colormap"]) * (k if o["blend"] == "add" else 1)).astype(np.float16))
         self.store.put("alpha", (a * k).astype(np.float16))
+        if o["contour_step"] is not None:
+            px = max(1.0, angular_radius_px(o["contour_km"] * 1000.0, self.ctx.width, o["body_radius_km"] * 1000.0))
+            self.store.put("contours", (contour_lines(v, float(o["contour_step"]), px) * o["contour_opacity"]).astype(np.float16))
         self.store.put_json("meta", {"times": {k: v.isoformat() for k, v in f.times.items()}, "vmin": vmin, "vmax": vmax,
                                      "peak": float(np.nanmax(f.values)), "attribution": o["attribution"] or f.attribution,
                                      "license": f.license, "stats": f.stats})
@@ -88,6 +106,8 @@ class GridLayer(Layer):
         from datetime import datetime
         o = self.opts
         self.rgb, self.alpha = self.store.get("rgb"), self.store.get("alpha")
+        self.contours = self.store.get("contours") if o["contour_step"] is not None else None
+        self.contour_rgb = parse_color(o["contour_color"])
         self.meta = self.store.get_json("meta")
         self.times = {k: datetime.fromisoformat(v) for k, v in self.meta["times"].items()}
         self.legend = None
@@ -97,7 +117,7 @@ class GridLayer(Layer):
                                  hi=self.meta["vmax"], log=o["scale"] == "log")
 
     def render(self, canvas: np.ndarray, t) -> None:
-        """Add the coloured field as light, or lay it over the canvas by its coverage, in row strips. Tested by test_v3_layers.py::test_grid_layer_glows_and_reports_times."""
+        """Add the coloured field as light, or lay it over the canvas by its coverage, then draw any contour lines, in row strips. Tested by test_v3_layers.py::test_grid_layer_glows_and_reports_times and test_grid_contours."""
         for y0 in range(0, canvas.shape[0], 128):
             c = self.rgb[y0:y0 + 128].astype(np.float32)
             if self.opts["blend"] == "add":
@@ -105,6 +125,9 @@ class GridLayer(Layer):
             else:
                 a = self.alpha[y0:y0 + 128].astype(np.float32)[..., None]
                 canvas[y0:y0 + 128] = canvas[y0:y0 + 128] * (1 - a) + c * a
+            if self.contours is not None:
+                a = self.contours[y0:y0 + 128].astype(np.float32)[..., None]
+                canvas[y0:y0 + 128] = canvas[y0:y0 + 128] * (1 - a) + self.contour_rgb * a
 
     def overlay(self, frame: np.ndarray, t) -> None:
         """Composite the legend panels onto the finished frame, when there is a legend. Tested by test_v3_layers.py::test_grid_log_scale_and_legend."""

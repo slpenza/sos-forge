@@ -56,7 +56,8 @@ Unknown keys are errors, and the error suggests the closest valid key.
   - tracks: `count`, `distance_km`, `span_km`
   - lit_globe: `sun_lon_deg`
   - daylight: `sun_time`, `sun_lat`, `sun_lon`
-  - grid: the source's times (the aurora forecast has `forecast_time` and `observation_time`) and `grid_peak`
+  - grid: the source's times (the aurora forecast has `forecast_time` and `observation_time`), its numbers and
+    `grid_peak`
   - regions: `year`, `regions_with_data`
 - A recipe hook can add anything else.
 
@@ -149,11 +150,11 @@ position:
 
 ### `grid`
 
-A gridded field, such as the aurora forecast or where people live, drawn as light or paint.
+A gridded field, such as the aurora forecast, where people live or the magnetic field, drawn as light or paint.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `source` | required | A gridded source (`swpc_aurora`, `ghsl_pop`) |
+| `source` | required | A gridded source (`swpc_aurora`, `ghsl_pop`, `wmm`) |
 | `colormap` | `aurora` | `fire`, `ice`, `aurora`, `wealth`, `sea` or `"#rrggbb"` |
 | `min`, `max`, `gamma` | data range, 1 | The values mapped onto the colour ramp |
 | `scale` | `linear` | `log` gives each tenfold rise the same step up the ramp; `min` and `max` must then be above 0, and values under `min` stay dark |
@@ -161,6 +162,8 @@ A gridded field, such as the aurora forecast or where people live, drawn as ligh
 | `smooth_km` | 0 | Softens a coarse grid |
 | `legend`, `legend_title`, `legend_format` | `false`, none, `"{:,.0f}"` | A colour bar with round ticks, drawn at the HUD's anchors |
 | `legend_lat`, `legend_anchors` | -46, the HUD's | Where the legend sits. Under `[lon, lat]` HUD anchors it sits as far below each panel as `legend_lat` is below the HUD's `lat` |
+| `contour_step` | none | Draws a line at every multiple of this value, such as every 5 microtesla |
+| `contour_km`, `contour_color`, `contour_opacity` | 25, white, 0.5 | The lines' look. They are as wide on the globe at every latitude |
 
 The source's own numbers, such as `ghsl_pop`'s `people` and `people_billions`, are HUD values.
 
@@ -195,6 +198,7 @@ that share a code, such as a country and its territories, share its value.
 | `usgs_quakes` | `feed` (`4.5_week`), `max_age_minutes` (10) | The USGS's earthquake summary feeds, named `<level>_<span>`: a level from `significant`, `4.5`, `2.5`, `1.0`, `all` and a span from `hour`, `day`, `week`, `month`. Columns `mag`, `depth_km`, `place`, `time` and `strength` (10^((mag − 4.5) / 2), about three times brighter per magnitude). Its times `quakes_from` and `quakes_to` and its number `strongest` are HUD values. For `points` layers |
 | `ghsl_pop` | `cells_per_degree` (12) | People per km² in 2025 from GHSL's population grid (GHS-POP R2023A), summed from 30 arcseconds into cells of 1/12° (about 9 km), with the total as `people` and `people_billions`. Downloads 484 MB once. For `grid` layers |
 | `swpc_aurora` | `max_age_minutes` | NOAA's OVATION aurora forecast: a 1° grid of the 0–100 % chance of aurora overhead. Cached 30 minutes. For `grid` layers |
+| `wmm` | `year` (2025), `cells_per_degree` (2) | How strong Earth's magnetic field is at the surface, in microtesla, computed from the World Magnetic Model 2025 for a decimal year from 2025 to 2030. Its `field_year`, its `weakest` and `strongest` values, and the `_lat` and `_lon` of each and of `north_pole` and `south_pole` are HUD values. Downloads 43 KB once. For `grid` layers |
 | `natural_earth` | `scale` (`50m` or `110m`) | Country shapes keyed by ISO 3166 alpha-3 code. For `regions` layers |
 | `geojson_regions` | `path`, `code`, `name`, `attribution`, `license` | Your own polygons. For `regions` layers |
 | `owid` | `slug`, `column`, `max_age_days`, `citation` | Any Our World in Data chart, named as in its URL (`ourworldindata.org/grapher/<slug>`), with its citation. `citation` replaces the chart's when the recipe's years use only some of its sources. For `regions` data |
@@ -225,4 +229,5 @@ def checks(ctx, layers):     # extra verification; failures stop strict builds
 ```
 
 The `lunar_phases` recipe is a complete example: it adds phase names, a phase icon and landmark checks.
-`cities_growing` shows the three-parameter `values` hook turning a population total into words.
+`cities_growing` shows the three-parameter `values` hook turning a population total into words, and
+`magnetic_field_strength` draws its own coastlines, markers and labels in a custom layer.

@@ -49,6 +49,7 @@ release zips, the recipes' dates, the docs Help answers from, `ask.lock.json` an
 | `week_of_earthquakes` | Still image: every earthquake of M4.5 or more in the 7 days before the build, over the seafloor, named with its date | USGS earthquake feed (public domain) |
 | `day_of_fires` | Still image: every fire detected from orbit in the 24 hours before the build, named with its date | NASA FIRMS, VIIRS on NOAA-20 and NOAA-21 |
 | `where_people_live` | Still image: how many people live where, 8.2 billion in 2025, on a log scale with a legend | GHS-POP R2023A, European Commission JRC (CC BY 4.0) |
+| `magnetic_field_strength` | Still image: how strong Earth's magnetic field is at the surface in 2027, with a legend, both magnetic poles and the weak patch over South America and the South Atlantic | World Magnetic Model 2025, NOAA and the British Geological Survey (public domain); Natural Earth |
 | `my_activities` | Still image: your GPS tracks glowing on the globe, with a zoomed inset | Your own GPX/TCX/FIT files (e.g. a fitness app's bulk export) |
 | `my_360_video` | Your 360 camera's video as a movie, as long as the clip, with its title as SOS labels | Your own stitched 360 video |
 

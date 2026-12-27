@@ -11,7 +11,7 @@ import pytest
 from conftest import write_recipe
 from sosforge.build import BuildOptions, FrameRenderer, make_context, make_layers, prepare_layers
 from sosforge.grid import lon_lat_axes, lon_to_x, seam_ratio
-from sosforge.layers.gridlayer import sample_field
+from sosforge.layers.gridlayer import contour_lines, sample_field
 from sosforge.layers.regions import nice_ticks, rasterise
 from sosforge.recipe import RecipeError, load_recipe
 from sosforge.registry import register_source
@@ -110,6 +110,28 @@ def test_grid_log_scale_and_legend(tmp_path):
         r = load_recipe(write_recipe(tmp_path / f"bad{len(match)}", toml.replace(bad, match)))
         with pytest.raises(RecipeError, match="scale must be|above 0"):
             make_layers(make_context(r, BuildOptions(width=64, build_dir=tmp_path / "b3")))
+
+
+def test_grid_contours(tmp_path):
+    """Checks contour lines run at each multiple of the step and nowhere between, as wide on the globe at 60 degrees as at the equator, that a grid layer draws them over its colour, and that a step of 0 is refused. Covers contour_lines and GridLayer's contour options; this test is not itself tested."""
+    lon, lat = lon_lat_axes(720, 360)
+    bands = np.repeat(np.degrees(lat)[:, None], 720, axis=1).astype(np.float32)
+    lines = contour_lines(bands, 30.0, 2.0)
+    rows = np.degrees(lat)[lines[:, 0] > 0]
+    assert all(min(abs(r - k) for k in range(-90, 91, 30)) < 1 for r in rows) and lines[:, 0].max() == 1
+    # Meridians every 90 degrees: twice as many pixels wide at 60 degrees, where a pixel is half as long on the ground.
+    turns = np.repeat(np.degrees(lon)[None, :], 360, axis=0).astype(np.float32)
+    wide = contour_lines(turns, 90.0, 4.0)[:, 90:630].sum(axis=1)
+    assert wide[60] / wide[180] == pytest.approx(2.0, abs=0.1)
+    toml = ('[dataset]\nname="g"\n[[layers]]\ntype="grid"\nsource={type="test_people"}\ncolormap="#000000"\n'
+            'contour_step=5000\ncontour_opacity=1.0\n[hud]\nenabled=false\n')
+    ctx, layers, fr = setup(tmp_path, toml)
+    canvas = np.zeros((180, 360, 3), np.float32)
+    layers[0].render(canvas, ctx.timeline.at(0))
+    assert canvas[80:100, 215:235].max() > 0.5 and canvas[90, 40:80].max() == 0
+    r = load_recipe(write_recipe(tmp_path / "bad", toml.replace("contour_step=5000", "contour_step=0")))
+    with pytest.raises(RecipeError, match="contour_step"):
+        make_layers(make_context(r, BuildOptions(width=64, build_dir=tmp_path / "b4")))
 
 
 @register_source("test_timed_points")
