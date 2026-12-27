@@ -89,7 +89,8 @@ Remote files downloaded once to the shared cache and validated: `url`, plus opti
 ### `basemap`
 
 Set exactly one of:
-- `name`: `black_marble`, `blue_marble` or `blue_marble_relief` (NASA GIBS, fetched at the output width)
+- `name`: `black_marble`, `blue_marble` or `blue_marble_relief` for Earth (NASA GIBS, fetched at the output width), or
+  another planet: `mercury`, `venus`, `mars`, `jupiter`, `saturn`, `uranus` or `neptune`
 - `path`: an image file or asset name
 - `color`: `"#rrggbb"`
 

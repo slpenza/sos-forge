@@ -1,0 +1,22 @@
+# Saturn: its clouds in August 2025, from Hubble. One of eight planets, one map each, with nothing drawn on them: the facts are on a
+# TV beside the sphere (design/v0/v0.9.46.md).
+
+[dataset]
+name = "Saturn"
+slug = "planet_saturn"
+description = "Saturn's bands of cloud, photographed by the Hubble Space Telescope in August 2025. A thin strip behind the rings and the two poles couldn't be seen, and are plain colour."
+output = "texture"
+width = 4096
+license = "Hubble maps from the OPAL program, CC BY 4.0: keep the credit. Colour mixed, and unseen parts filled, by sos-forge. This work used data acquired from the NASA/ESA HST Space Telescope, associated with OPAL program (PI: Simon, GO13937), and archived by the Space Telescope Science Institute, which is operated by the Association of Universities for Research in Astronomy, Inc., under NASA contract NAS 5-26555. All maps are available at http://dx.doi.org/10.17909/T9G593."
+
+[playlist]
+category = "Astronomy"
+majorcategory = "Astronomy"
+subcategory = "Planets"
+
+[[layers]]
+type = "basemap"
+name = "saturn"
+
+[hud]
+enabled = false

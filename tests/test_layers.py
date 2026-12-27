@@ -41,7 +41,7 @@ def test_field_store_round_trip(tmp_path):
 
 @pytest.mark.parametrize("layer,msg", [
     ('type="basemap"', "exactly one"),
-    ('type="basemap"\nname="mars"', "unknown basemap"),
+    ('type="basemap"\nname="pluto"', "unknown basemap"),
     ('type="points"\nsource={type="csv",path="x.csv"}\ncycle=true', "needs category"),
     ('type="points"', "'source' is required"),
     ('type="lit_globe"\ncolor="c"\nelevation="e"\nradius_km=1\nbrdf="phong"', "brdf"),

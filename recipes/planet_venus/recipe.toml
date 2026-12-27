@@ -1,0 +1,22 @@
+# Venus: the ground under the clouds, from Magellan's radar. One of eight planets, one map each, with nothing drawn on them: the facts are on a
+# TV beside the sphere (design/v0/v0.9.46.md).
+
+[dataset]
+name = "Venus"
+slug = "planet_venus"
+description = "The ground beneath Venus's clouds, mapped by the Magellan spacecraft's radar. Bright is rough and dark is smooth. The colour is added, and gaps are filled in smoothly."
+output = "texture"
+width = 4096
+license = "Public domain (NASA and USGS); credit the sources above."
+
+[playlist]
+category = "Astronomy"
+majorcategory = "Astronomy"
+subcategory = "Planets"
+
+[[layers]]
+type = "basemap"
+name = "venus"
+
+[hud]
+enabled = false

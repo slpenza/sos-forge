@@ -1,0 +1,22 @@
+# Mars: the whole planet, from the Viking orbiters' pictures. One of eight planets, one map each, with nothing drawn on them: the facts are on a
+# TV beside the sphere (design/v0/v0.9.46.md).
+
+[dataset]
+name = "Mars"
+slug = "planet_mars"
+description = "Mars, with its polar ice, giant volcanoes and longest canyon, pieced together from pictures by the two Viking orbiters of the 1970s. The colour is approximate."
+output = "texture"
+width = 4096
+license = "Public domain (NASA and USGS); credit the sources above."
+
+[playlist]
+category = "Astronomy"
+majorcategory = "Astronomy"
+subcategory = "Planets"
+
+[[layers]]
+type = "basemap"
+name = "mars"
+
+[hud]
+enabled = false

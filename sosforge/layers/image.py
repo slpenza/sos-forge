@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from ..basemaps import BASEMAPS, basemap_credit, fetch_basemap, load_rgb
+from .. import planets
+from ..basemaps import NAMES, PLANET_CREDITS, basemap_credit, fetch_basemap, load_rgb
 from ..checks import Check
 from ..grid import luminance, parse_color, resample_equirect, seam_ratio, srgb_to_linear
 from ..recipe import RecipeError
@@ -24,11 +25,13 @@ class BasemapLayer(Layer):
         given = [k for k in ("name", "path", "color") if self.opts[k] is not None]
         if len(given) != 1:
             raise RecipeError(f"basemap layer #{index + 1} needs exactly one of name, path or color (got {given or 'none'})")
-        if self.opts["name"] and self.opts["name"] not in BASEMAPS:
-            raise RecipeError(f"unknown basemap '{self.opts['name']}' (choose from {', '.join(sorted(BASEMAPS))})")
+        if self.opts["name"] and self.opts["name"] not in NAMES:
+            raise RecipeError(f"unknown basemap '{self.opts['name']}' (choose from {', '.join(sorted(NAMES))})")
 
     def inputs(self) -> dict:
-        """Fingerprint a file input by size and mtime so edits invalidate the cache. Tested indirectly by test_build.py::test_cache_reused_and_invalidated."""
+        """Fingerprint a file input by size and mtime, and a planet's map by how it is made, so a change to either invalidates the cache. Tested indirectly by test_build.py::test_cache_reused_and_invalidated, and by test_planets.py::test_a_map_made_another_way_is_not_reused."""
+        if self.opts["name"] in PLANET_CREDITS:
+            return {"made": planets.MADE}
         if self.opts["path"] and self.opts["path"] not in self.ctx.recipe.assets:
             p = self.ctx.recipe.resolve(self.opts["path"])
             return {"file": f"{p.stat().st_size}:{int(p.stat().st_mtime)}"} if p.exists() else {}
@@ -68,7 +71,7 @@ class BasemapLayer(Layer):
         return [Check(f"basemap #{self.index + 1} seamless at +/-180", ratio < 2.5, f"edge/interior {ratio:.2f}")]
 
     def credits(self) -> list[str]:
-        """Return the NASA/GIBS credit for named basemaps or the recipe's own credit text. Tested by test_layers.py::test_basemap_named_uses_gibs_request."""
+        """Return the credit of a named basemap or the recipe's own credit text. Tested by test_layers.py::test_basemap_named_uses_gibs_request."""
         if self.opts["credit"]:
             return [self.opts["credit"]]
         return [basemap_credit(self.opts["name"])] if self.opts["name"] else []

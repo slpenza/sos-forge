@@ -1,0 +1,22 @@
+# Earth: NASA's Blue Marble with no clouds. One of eight planets, one map each, with nothing drawn on them: the facts are on a
+# TV beside the sphere (design/v0/v0.9.46.md).
+
+[dataset]
+name = "Earth"
+slug = "planet_earth"
+description = "Earth without its clouds, made from satellite pictures, with the shape of the land and the sea floor shaded in."
+output = "texture"
+width = 4096
+license = "NASA imagery is not copyrighted; credit NASA."
+
+[playlist]
+category = "Astronomy"
+majorcategory = "Astronomy"
+subcategory = "Planets"
+
+[[layers]]
+type = "basemap"
+name = "blue_marble_relief"
+
+[hud]
+enabled = false

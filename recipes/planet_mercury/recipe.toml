@@ -1,0 +1,22 @@
+# Mercury: the whole planet, from MESSENGER's global basemap. One of eight planets, one map each, with nothing drawn on them: the facts are on a
+# TV beside the sphere (design/v0/v0.9.46.md).
+
+[dataset]
+name = "Mercury"
+slug = "planet_mercury"
+description = "Mercury's craters and plains, mapped by the MESSENGER spacecraft, which circled it from 2011 to 2015. The grey is close to natural, but Mercury is really much darker."
+output = "texture"
+width = 4096
+license = "NASA imagery is not copyrighted; credit the sources above."
+
+[playlist]
+category = "Astronomy"
+majorcategory = "Astronomy"
+subcategory = "Planets"
+
+[[layers]]
+type = "basemap"
+name = "mercury"
+
+[hud]
+enabled = false

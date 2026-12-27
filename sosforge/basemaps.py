@@ -1,4 +1,5 @@
-"""Named NASA basemaps fetched as equirectangular (EPSG:4326) images from NASA GIBS WMS at the exact output size."""
+"""Named basemaps: Earth, fetched as equirectangular (EPSG:4326) images from NASA GIBS WMS at the exact output size, and the
+other planets, made by planets.py."""
 from __future__ import annotations
 
 import logging
@@ -8,6 +9,8 @@ import cv2
 import numpy as np
 
 from .fetch import cached_call, http_request
+from .planets import CREDITS as PLANET_CREDITS
+from .planets import fetch_planet
 
 LOG = logging.getLogger("sosforge.basemaps")
 GIBS_WMS = "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi"
@@ -20,8 +23,13 @@ BASEMAPS = {
 }
 
 
+NAMES = (*BASEMAPS, *PLANET_CREDITS)      # every name a basemap layer takes
+
+
 def basemap_credit(name: str) -> str:
-    """Return the attribution line for a named basemap. Tested by test_layers.py::test_basemap_named_uses_gibs_request."""
+    """Return the attribution line for a named basemap. Tested by test_layers.py::test_basemap_named_uses_gibs_request and test_planets.py::test_every_map_is_pinned_and_credited."""
+    if name in PLANET_CREDITS:
+        return PLANET_CREDITS[name]
     return f"{BASEMAPS[name][1]}, via {GIBS_CREDIT}"
 
 
@@ -33,9 +41,11 @@ def wms_params(layer: str, width: int) -> dict:
 
 
 def fetch_basemap(name: str, width: int, refresh: bool = False) -> Path:
-    """Download (or reuse) a named basemap at min(width, 8192) pixels wide and verify it decodes at 2:1. Tested by test_layers.py::test_basemap_named_uses_gibs_request with a stubbed HTTP call."""
+    """Return a planet's map, or download (or reuse) a view of Earth at min(width, 8192) pixels wide and verify it decodes at 2:1. Tested by test_layers.py::test_basemap_named_uses_gibs_request with a stubbed HTTP call, and test_planets.py::test_a_planet_is_made_once."""
+    if name in PLANET_CREDITS:
+        return fetch_planet(name, refresh)
     if name not in BASEMAPS:
-        raise KeyError(f"unknown basemap '{name}' (choose from {', '.join(sorted(BASEMAPS))})")
+        raise KeyError(f"unknown basemap '{name}' (choose from {', '.join(sorted(NAMES))})")
     req_w = min(width, MAX_WMS_WIDTH)
     params = wms_params(BASEMAPS[name][0], req_w)
     suffix = ".png" if params["FORMAT"] == "image/png" else ".jpg"
