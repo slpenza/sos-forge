@@ -6,7 +6,8 @@ Run: python3 -m unittest tools/test_scope.py
 A version is scoped as markdown under `design/v<major>/`, committed with the
 code it scopes. That used to be a line in CLAUDE.md, which is to say a rule that
 held exactly as often as it was remembered; here it is three questions a hook
-can answer off the staged paths, and one off each new doc's words:
+can answer off the staged paths, one off each new doc's words, and one off the
+commit's branch:
 
   does a code change carry a scope doc     — the rule
   does a scope doc carry code              — never a scoping-only commit ahead
@@ -15,6 +16,8 @@ can answer off the staged paths, and one off each new doc's words:
                                              design doc
   does a NEW scope doc quote the owner     — it says what was decided and why,
                                              in its own words
+  does work on a branch take a number      — it is scoped by a draft, named and
+                                             not numbered, until it lands
 
 What it cannot answer is whether the doc says anything. That part stays a
 matter of writing it.
@@ -23,15 +26,23 @@ The name rule binds only what is being added. A repo adopting this hook keeps
 every doc it already has, under whatever name it already has — the rule moves
 forward from here rather than backward over the history.
 """
+import os
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 # design/v0/v0.15.1.md — the major in the folder name, the version in the file.
 SCOPE = re.compile(r"^design/v(\d+)/v(\d+)\.\d+\.\d+\.md$")
 
 # A version's folder, as opposed to a canvas folder (design/dashboard/).
 VERSION_DIR = re.compile(r"^design/v\d+/")
+
+# v0.9.48 — a version gets its number when it lands, so work on any other branch than these is scoped by a draft,
+# design/draft/<name>.md, which code cites by that path or as draft/<name>. No branch at all is where a worktree lands.
+LANDS = {"main", "master", "dev"}
+DRAFTS = "design/draft/"
+DRAFT = re.compile(r"^design/draft/([a-z0-9]+(?:-[a-z0-9]+)*)\.md$")
 
 # What this repo reflects rather than decides. Prose at the root, and the design
 # folder itself — a canvas redrawn or an index regenerated is not a version.
@@ -46,6 +57,11 @@ def is_scope(path):
     return bool(m) and m.group(1) == m.group(2)
 
 
+def lands(branch):
+    """Whether a commit on this branch, or on none, lands work and so takes a number. Tested: main, dev and no branch do, a named branch doesn't."""
+    return branch is None or branch in LANDS
+
+
 def is_code(path):
     """Whether a staged path is the kind of change a version scopes. Tested: site and infra files count, design folders and root-level prose and dotfiles do not."""
     if path.startswith(EXEMPT_DIRS) or path in DOCS:
@@ -53,8 +69,13 @@ def is_code(path):
     return not (path.startswith(".") and "/" not in path)
 
 
-def problems(paths, added=None):
-    """Every reason the staged set fails the scope rule, in the order a committer should read them. Tested: each rule alone, the rules together, the empty and docs-only sets that must pass, and a grandfathered doc both satisfying the rule and escaping the name check."""
+def doc_name(branch):
+    """What a new scope doc is called on this branch, as the messages say it. Tested through problems: the draft's name on a branch, the number's where work lands."""
+    return "design/v0/vX.Y.Z.md" if lands(branch) else "design/draft/<name>.md"
+
+
+def problems(paths, added=None, tracked=frozenset(), branch=None, merged=frozenset()):
+    """Every reason the staged set fails the scope rule, in the order a committer should read them, with tracked the paths already committed and merged those of a branch being merged in. Tested: each rule alone, the rules together, the empty and docs-only sets that must pass, a grandfathered doc both satisfying the rule and escaping the name check, and a draft and a number each on a branch and where work lands."""
     found = []
     # The name rule applies to what is being written, not to what is already
     # written. A repo with years of design/v0/v0.14.md behind it adopts this
@@ -67,6 +88,30 @@ def problems(paths, added=None):
     malformed = [p for p in in_version if p in new and not is_scope(p)]
     scope = [p for p in in_version if is_scope(p) or p not in new]
     code = [p for p in paths if is_code(p)]
+    drafts = [p for p in paths if p.startswith(DRAFTS)]
+    early = [p for p in in_version if p in new and is_scope(p) and p not in merged]
+
+    if lands(branch) and drafts:
+        found.append(
+            "a draft gets its number as it lands. Run "
+            "python3 tools/scope.py --land vX.Y.Z with the next number, which "
+            "renames it and every line citing it:\n" + "\n".join(f"    {p}" for p in drafts)
+        )
+    if not lands(branch):
+        # One draft scopes every commit of its branch, so a tracked one counts.
+        scope += sorted(p for p in {*paths, *tracked} if DRAFT.match(p))
+        stray = [p for p in drafts if p in new and not DRAFT.match(p)]
+        if stray:
+            found.append(
+                "a draft is markdown named design/draft/<name>.md, in lower "
+                "case with dashes:\n" + "\n".join(f"    {p}" for p in stray)
+            )
+        if early:
+            found.append(
+                f"{branch} is a branch, and a version gets its number when it "
+                "lands. Name its doc design/draft/<name>.md, and cite it in code "
+                "as draft/<name>:\n" + "\n".join(f"    {p}" for p in early)
+            )
 
     if malformed:
         found.append(
@@ -74,20 +119,22 @@ def problems(paths, added=None):
             "markdown named vX.Y.Z.md, matching its folder's major:\n"
             + "\n".join(f"    {p}" for p in malformed)
         )
-    if code and not scope:
+    if code and not scope and not (drafts and lands(branch)):
         found.append(
             "this commit changes code and scopes no version. Write "
-            "design/v0/vX.Y.Z.md saying what this version decides, and stage "
+            f"{doc_name(branch)} saying what this version decides, and stage "
             "it with:\n" + "\n".join(f"    {p}" for p in code[:10])
             + ("\n    …" if len(code) > 10 else "")
         )
     # Only a doc being WRITTEN can be written ahead of its build. Touching an
     # existing one beside prose or a canvas — a correction, a link, a screen
     # regenerated — is not a scoping commit and must not need code to carry it.
-    if [p for p in scope if p in new] and not code:
+    # Nor does a number given to a draft whose code a plain merge already brought.
+    ahead = [p for p in scope if p in new]
+    if ahead and not code and not (lands(branch) and any(DRAFT.match(p) for p in tracked)):
         found.append(
             "a scope doc travels with the code it scopes, never as a commit "
-            "ahead of the build:\n" + "\n".join(f"    {p}" for p in scope)
+            "ahead of the build:\n" + "\n".join(f"    {p}" for p in ahead)
         )
     return found
 
@@ -102,8 +149,8 @@ OWNER_QUOTE = re.compile(
 
 
 def is_doc(path):
-    """Whether a path is markdown in a version folder. Tested through owner_quotes: a version's doc counts, a page and a canvas folder do not."""
-    return bool(VERSION_DIR.match(path)) and path.endswith(".md")
+    """Whether a path is markdown in a version folder or a draft. Tested through owner_quotes: a version's doc and a draft count, a page and a canvas folder do not."""
+    return bool(VERSION_DIR.match(path) or path.startswith(DRAFTS)) and path.endswith(".md")
 
 
 def quotes(text):
@@ -150,18 +197,91 @@ def tracked_at(ref):
 
 
 def staged(filt="ACMR"):
-    """The paths this commit would land, NUL-separated because table names carry spaces and brackets. Not tested: shells out to git, which the pure checks above deliberately do not."""
+    """The paths this commit would land, NUL-separated because table names carry spaces and brackets, and a renamed file under its new path as an added one. Tested in a scratch repo through the hook and --land."""
     out = subprocess.run(
-        ["git", "diff", "--cached", "--name-only", f"--diff-filter={filt}", "-z"],
+        ["git", "diff", "--cached", "--name-only", "--no-renames", f"--diff-filter={filt}", "-z"],
         capture_output=True, text=True, check=True,
     ).stdout
     return [p for p in out.split("\0") if p]
 
 
+def git_out(*args):
+    """One git command's output with its last line break off, or None when git refuses it. Tested in a scratch repo through the hook and --land."""
+    p = subprocess.run(["git", *args], capture_output=True, text=True)
+    return p.stdout.removesuffix("\n") if p.returncode == 0 else None
+
+
+def current_branch():
+    """The branch this commit goes on, the one being rebased while a rebase holds HEAD, or None when there is none. Tested in a scratch repo: main, a branch, one being rebased and a detached HEAD."""
+    for state in ("rebase-merge", "rebase-apply"):
+        name = Path(git_out("rev-parse", "--git-path", f"{state}/head-name"))
+        if name.is_file():
+            ref = name.read_text().strip()
+            return ref.removeprefix("refs/heads/") if ref.startswith("refs/heads/") else None
+    return git_out("symbolic-ref", "-q", "--short", "HEAD")
+
+
+def cited_as(text, name, version):
+    """A text with each citation of one draft, design/draft/<name> or draft/<name>, turned into the version it landed as. Tested: both forms, a longer name let be, and another folder called draft."""
+    major = TAG.match(version).group(1)
+    text = re.sub(rf"{DRAFTS}{re.escape(name)}(?![a-z0-9])", f"design/v{major}/{version}", text)
+    return re.sub(rf"(?<![\w/-])draft/{re.escape(name)}(?!-?[a-z0-9])", version, text)
+
+
+def land(version):
+    """Gives the drafts in the index one number: their docs become that version's doc, every tracked line citing one cites it, and all of it is staged. Tested in a scratch repo: one draft, two joined, code citing both forms, and each refusal leaving the tree as it was."""
+    m = TAG.match(version)
+    root = git_out("rev-parse", "--show-toplevel")
+    os.chdir(root)
+    held = set((git_out("ls-files", "-z") or "").split("\0"))
+    # Longest first, so a name that starts with another's isn't taken for it.
+    names = sorted((d.group(1) for p in held if (d := DRAFT.match(p))), key=lambda n: (-len(n), n))
+    doc = f"design/v{m.group(1)}/{version}.md" if m else None
+    citing = [p for p in (git_out("grep", "--cached", "-lzI", "-F", "draft/") or "").split("\0") if p and not Path(p).is_symlink()]
+    unstaged = set((git_out("diff", "--name-only", "-z") or "").split("\0"))
+    refusal = (f"{version} is not a version: a number is vX.Y.Z" if not m
+               else f"{current_branch()} is a branch; merge it first, with git merge --squash, and land it there" if not lands(current_branch())
+               else f"no draft is here: {DRAFTS}<name>.md" if not names
+               else f"{version} is taken: {doc} is already here" if doc in held
+               else f"{min(unstaged & set(citing))} has changes that aren't staged" if unstaged & set(citing)
+               else None)
+    if refusal:
+        print(f"\nBLOCKED: land\n\n  {refusal}\n", file=sys.stderr)
+        return 1
+    changed = 0
+    for p in citing:
+        before = after = Path(p).read_bytes().decode("utf-8", "surrogateescape")
+        for name in names:
+            after = cited_as(after, name, version)
+        if after != before:
+            Path(p).write_bytes(after.encode("utf-8", "surrogateescape"))
+            subprocess.run(["git", "add", "--", p], check=True)
+            changed += not p.startswith(DRAFTS)
+    Path(doc).parent.mkdir(parents=True, exist_ok=True)
+    first, *rest = sorted(names)
+    subprocess.run(["git", "mv", f"{DRAFTS}{first}.md", doc], check=True)
+    for name in rest:
+        more = Path(f"{DRAFTS}{name}.md")
+        Path(doc).write_text(Path(doc).read_text().rstrip("\n") + "\n\n" + re.sub(r"\A# ", "## ", more.read_text()))
+        subprocess.run(["git", "rm", "-qf", "--", str(more)], check=True)
+    subprocess.run(["git", "add", "--", doc], check=True)
+    print(f"{doc} is staged, and {changed} other file{'' if changed == 1 else 's'} now cite{'s' if changed == 1 else ''} it"
+          + (f". It joins {len(names)} drafts, so read it through" if rest else ""))
+    return 0
+
+
 def main():
-    """Report every problem with the staged set and fail if there is one. Not tested: the exit code and the message, which the hook and the committer read."""
+    """Report every problem with the staged set and fail if there is one. Tested in a scratch repo: a commit refused and let through on a branch and on main, and the doc each message names."""
+    paths = staged()
     added = set(staged("A"))
-    found = (problems(staged(), added=added)
+    branch = current_branch()
+    merging = git_out("rev-parse", "-q", "--verify", "MERGE_HEAD")
+    try:
+        tracked = tracked_at("HEAD")
+    except subprocess.CalledProcessError:   # the first commit has no HEAD
+        tracked = set()
+    found = (problems(paths, added=added, tracked=tracked, branch=branch,
+                      merged=tracked_at(merging) if merging else frozenset())
              + owner_quotes({p: staged_text(p) for p in added if is_doc(p)}))
     if not found:
         return 0
@@ -171,7 +291,7 @@ def main():
     print(
         "A version is what a change decides; the markdown is where it is "
         "decided.\n\n"
-        "  scope it    write design/v0/vX.Y.Z.md and stage it in this commit\n"
+        f"  scope it    write {doc_name(branch)} and stage it in this commit\n"
         "  skip it     GIT_SCOPE_DOC=0 git commit\n",
         file=sys.stderr,
     )
@@ -190,4 +310,6 @@ def release(tag):
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "--release":
         sys.exit(release(sys.argv[2]))
+    if len(sys.argv) == 3 and sys.argv[1] == "--land":
+        sys.exit(land(sys.argv[2]))
     sys.exit(main())

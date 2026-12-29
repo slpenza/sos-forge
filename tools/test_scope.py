@@ -3,13 +3,18 @@
 A commit that changes code must scope a version; a scope doc must not travel
 alone; a version folder holds markdown named for its version and nothing else.
 Prose, dotfiles and the design canvases are none of the above and pass.
+Work on a branch is scoped by a draft, and takes its number as it lands.
 """
+import os
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from scope import is_code, is_scope, owner_quotes, problems, quotes, release_problem
+import scope  # noqa: E402
+from scope import cited_as, is_code, is_scope, lands, owner_quotes, problems, quotes, release_problem  # noqa: E402
 
 SCOPE = "design/v0/v0.1.0.md"
 CODE = "site/index.html"
@@ -149,6 +154,173 @@ class OwnerQuotes(unittest.TestCase):
         self.assertNotIn(CODE, found[0])
         self.assertNotIn("dashboard", found[0])
         self.assertEqual(owner_quotes({}), [])
+
+
+BRANCH = "quiet-lanterns"
+DRAFT = "design/draft/quiet-lanterns.md"
+
+
+class Drafts(unittest.TestCase):
+    def test_where_work_lands(self):
+        """A number is taken on the branch versions are read from, or with no branch, as a worktree lands. Tested: main, dev, none, and a named branch."""
+        self.assertTrue(lands("main") and lands("dev") and lands(None))
+        self.assertFalse(lands(BRANCH))
+
+    def test_a_branch_commits_with_a_draft(self):
+        """A branch says what it decides without a number, once for all its commits. Tested: a new draft with code, code alone after it, and the draft reworded alone."""
+        self.assertEqual(problems([CODE, DRAFT], added={CODE, DRAFT}, branch=BRANCH), [])
+        self.assertEqual(problems([CODE], added=set(), tracked={CODE, DRAFT}, branch=BRANCH), [])
+        self.assertEqual(problems([DRAFT], added=set(), tracked={CODE, DRAFT}, branch=BRANCH), [])
+
+    def test_a_branch_with_no_draft_is_blocked(self):
+        """Code on a branch is still a decision, and a draft is still not written ahead of it. Tested: code alone, naming the draft's path, and a new draft alone."""
+        found = problems([CODE], added=set(), tracked={CODE, SCOPE}, branch=BRANCH)
+        self.assertEqual(len(found), 1)
+        self.assertIn("Write design/draft/<name>.md", found[0])
+        found = problems([DRAFT], added={DRAFT}, branch=BRANCH)
+        self.assertEqual(len(found), 1)
+        self.assertIn("ahead of the build", found[0])
+
+    def test_a_branch_takes_no_number(self):
+        """Two branches numbering themselves is how two versions share a number. Tested: a new numbered doc with code on a branch, the same one merged in from main, and a correction to one already there."""
+        found = problems([CODE, SCOPE], added={SCOPE}, branch=BRANCH)
+        self.assertEqual(len(found), 1)
+        self.assertIn("gets its number when it lands", found[0])
+        self.assertEqual(problems([CODE, SCOPE], added={SCOPE}, branch=BRANCH, merged={SCOPE}), [])
+        self.assertEqual(problems([SCOPE], added=set(), tracked={SCOPE}, branch=BRANCH), [])
+
+    def test_a_draft_does_not_land(self):
+        """Main holds versions, so a draft there is told to take its number, and told nothing else. Tested: a draft with code on main and with no branch."""
+        for branch in ("main", None):
+            found = problems([CODE, DRAFT], added={CODE, DRAFT}, branch=branch)
+            self.assertEqual(len(found), 1, branch)
+            self.assertIn("--land", found[0])
+
+    def test_a_number_lands_after_a_plain_merge(self):
+        """A merge that brought the code leaves only the doc to number. Tested: a new numbered doc alone, with a draft tracked and with none."""
+        self.assertEqual(problems([SCOPE], added={SCOPE}, tracked={CODE, DRAFT}, branch="main"), [])
+        self.assertEqual(len(problems([SCOPE], added={SCOPE}, tracked={CODE}, branch="main")), 1)
+
+    def test_a_draft_is_named_for_its_work(self):
+        """A name --land can't read would stay behind, unnumbered. Tested: a capital, a page and a picture."""
+        for bad in ("design/draft/Quiet.md", "design/draft/quiet-lanterns.html", "design/draft/other-shot.png"):
+            found = problems([CODE, DRAFT, bad], added={CODE, DRAFT, bad}, branch=BRANCH)
+            self.assertEqual(len(found), 1, bad)
+            self.assertIn("in lower case with dashes", found[0])
+
+    def test_a_draft_does_not_quote_the_owner_either(self):
+        """A draft is the doc that lands, so it is held to the doc's own rules from the start. Tested: the owner's words added to a draft."""
+        self.assertEqual(len(owner_quotes({DRAFT: 'Steve said "make it blue".'})), 1)
+
+    def test_a_citation_takes_the_number(self):
+        """Code cites a draft by its path or as draft/<name>, and either becomes the version. Tested: both forms, a longer name, and another folder called draft."""
+        for before, after in (
+            ("(design/draft/quiet-lanterns.md)", "(design/v1/v1.2.3.md)"),
+            ("# draft/quiet-lanterns: why", "# v1.2.3: why"),
+            ("draft/quiet-lanterns-two", "draft/quiet-lanterns-two"),
+            ("mail/draft/quiet-lanterns", "mail/draft/quiet-lanterns"),
+        ):
+            self.assertEqual(cited_as(before, "quiet-lanterns", "v1.2.3"), after)
+
+
+class Landing(unittest.TestCase):
+    def setUp(self):
+        """A scratch repo on main that runs this hook, with one version committed. Not tested itself: every test below stands on it."""
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.repo = Path(folder.name)
+        # A push hook running these tests hands git its own repo, so none of that is passed on.
+        self.env = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, "GIT_CONFIG_GLOBAL": os.devnull,
+                    **{f"GIT_{who}_{what}": "test@example.com" for who in ("AUTHOR", "COMMITTER") for what in ("NAME", "EMAIL")}}
+        self.git("init", "-q", "-b", "main")
+        hook = self.repo / ".git/hooks/pre-commit"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{scope.__file__}"\n')
+        hook.chmod(0o755)
+        self.commit({"app.py": "one\n", "design/v0/v0.1.0.md": "# v0.1.0\n"})
+
+    def git(self, *args, ok=True):
+        """One git command in the scratch repo, failing the test when it doesn't end as expected. Not tested itself."""
+        p = subprocess.run(["git", *args], cwd=self.repo, env=self.env, capture_output=True, text=True)
+        self.assertEqual(p.returncode == 0, ok, p.stdout + p.stderr)
+        return p.stdout + p.stderr
+
+    def commit(self, files, ok=True):
+        """Writes and commits these files through the hook. Not tested itself."""
+        for p, text in files.items():
+            (self.repo / p).parent.mkdir(parents=True, exist_ok=True)
+            (self.repo / p).write_text(text)
+        self.git("add", "-A")
+        return self.git("commit", "-qm", "a change", ok=ok)
+
+    def land(self, version, ok=True):
+        """Runs --land in the scratch repo. Not tested itself."""
+        p = subprocess.run([sys.executable, scope.__file__, "--land", version], cwd=self.repo, env=self.env, capture_output=True, text=True)
+        self.assertEqual(p.returncode == 0, ok, p.stdout + p.stderr)
+        return p.stdout + p.stderr
+
+    def files(self):
+        """The tracked paths. Not tested itself."""
+        return set(self.git("ls-files").split())
+
+    def test_a_branch_takes_its_number_as_it_lands(self):
+        """The whole road: a numbered doc refused on a branch, a draft let through, a squash, the number, the commit. Tested: the doc and the code citing it renamed, and main refusing the draft before."""
+        self.git("switch", "-qc", BRANCH)
+        self.assertIn("gets its number", self.commit({"app.py": "two\n", "design/v0/v0.2.0.md": "# v0.2.0\n"}, ok=False))
+        self.git("reset", "-q", "--hard")
+        self.commit({"app.py": "two  # draft/quiet-lanterns\n", DRAFT: "# draft/quiet-lanterns: lit\n",
+                     "lib.py": "# design/draft/quiet-lanterns.md\n"})
+        self.commit({"app.py": "three  # draft/quiet-lanterns\n"})
+        self.assertIn("is a branch", self.land("v0.2.0", ok=False))
+        self.git("switch", "-q", "main")
+        self.git("merge", "-q", "--squash", BRANCH)
+        self.assertIn("--land", self.git("commit", "-qm", "a change", ok=False))
+        self.assertIn("2 other files now cite it", self.land("v0.2.0"))
+        self.git("commit", "-qm", "a change")
+        self.assertEqual(self.files(), {"app.py", "lib.py", "design/v0/v0.1.0.md", "design/v0/v0.2.0.md"})
+        self.assertEqual(self.git("grep", "-h", "v0.2.0"), "three  # v0.2.0\n# v0.2.0: lit\n# design/v0/v0.2.0.md\n")
+
+    def test_drafts_join_in_one_version(self):
+        """Two branches aboard one landing are one version with one doc. Tested: both merged with no branch checked out, plainly and with no code citing either."""
+        for name in ("quiet", "quiet-lanterns"):
+            self.git("switch", "-qc", name, "main")
+            self.commit({f"{name}.py": "one\n", f"design/draft/{name}.md": f"# draft/{name}\n\nWhy.\n"})
+        self.git("switch", "-q", "--detach", "main")
+        self.git("merge", "-q", "--no-ff", "-m", "both", "quiet")
+        self.git("merge", "-q", "--no-ff", "-m", "both", "quiet-lanterns")
+        self.assertIn("joins 2 drafts", self.land("v0.2.0"))
+        self.git("commit", "-qm", "a change")
+        self.assertEqual((self.repo / "design/v0/v0.2.0.md").read_text(), "# v0.2.0\n\nWhy.\n\n## v0.2.0\n\nWhy.\n")
+        self.assertFalse([p for p in self.files() if p.startswith("design/draft/")])
+
+    def test_a_merge_of_main_keeps_its_numbers(self):
+        """A branch that merges main in brings main's numbered docs, which aren't its own. Tested: a merge whose conflict was settled by hand, so the hook runs, then a rebase stopped the same way."""
+        self.git("switch", "-qc", BRANCH)
+        self.commit({"app.py": "two\n", DRAFT: "# draft/quiet-lanterns\n"})
+        self.git("switch", "-q", "main")
+        self.commit({"app.py": "three\n", "design/v0/v0.2.0.md": "# v0.2.0\n"})
+        self.git("switch", "-q", BRANCH)
+        self.git("merge", "-q", "main", ok=False)
+        self.commit({"app.py": "four\n"})
+        self.assertIn("design/v0/v0.2.0.md", self.files())
+        self.git("reset", "-q", "--hard", "HEAD~1")
+        self.git("rebase", "-q", "main", ok=False)
+        self.commit({"app.py": "four\n"})
+        self.assertIn(DRAFT, self.files())
+
+    def test_a_landing_refused_changes_nothing(self):
+        """A number that can't be taken leaves the merge as it was. Tested: no draft, a number in use, one that isn't a version, and a citing file changed since it was staged."""
+        self.assertIn("no draft is here", self.land("v0.2.0", ok=False))
+        self.git("switch", "-qc", BRANCH)
+        self.commit({"app.py": "two  # draft/quiet-lanterns\n", DRAFT: "# draft/quiet-lanterns\n"})
+        self.git("switch", "-q", "main")
+        self.git("merge", "-q", "--squash", BRANCH)
+        before = self.git("diff", "--cached")
+        self.assertIn("v0.1.0 is taken", self.land("v0.1.0", ok=False))
+        self.assertIn("is not a version", self.land("0.2", ok=False))
+        (self.repo / "app.py").write_text("unstaged\n")
+        self.assertIn("app.py has changes that aren't staged", self.land("v0.2.0", ok=False))
+        self.assertEqual(self.git("diff", "--cached"), before)
 
 
 class Release(unittest.TestCase):
