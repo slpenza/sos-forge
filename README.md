@@ -125,6 +125,7 @@ pytest
   `sosforge/meta.py`. The pre-commit hook refuses code without a scope doc.
 - **What's new** on the site lists each released version's `## For visitors` section: bullets of the form
   `- <Kind>: <what a visitor would notice>`, where Kind is New dataset, Updated dataset, Gallery, Simulator or Privacy.
+  sos-site won't build with any other word there, so `tests/test_visitor_lines.py` refuses one here first.
   It is public and nothing filters it, so write only high-level changes a visitor sees on the site or the sphere.
   Leave out sos-forge's own features, private tools, Help, README, credit and docs wording, and formatting: text
   sizes, spacing, colours and widths. Leave the section out when nothing is left. A version shows once its tag
