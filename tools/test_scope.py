@@ -3,7 +3,8 @@
 A commit that changes code must scope a version; a scope doc must not travel
 alone; a version folder holds markdown named for its version and nothing else.
 Prose, dotfiles and the design canvases are none of the above and pass.
-Work on a branch is scoped by a draft, and takes its number as it lands.
+A commit whose code touches sign-in, payments, uploads or permissions records a
+security review. Work on a branch is scoped by a draft, and takes its number as it lands.
 """
 import os
 import subprocess
@@ -154,6 +155,80 @@ class OwnerQuotes(unittest.TestCase):
         self.assertNotIn(CODE, found[0])
         self.assertNotIn("dashboard", found[0])
         self.assertEqual(owner_quotes({}), [])
+
+
+class SecurityReview(unittest.TestCase):
+    DOC = "design/v0/v0.8.0.md"
+    PLAIN = "# v0.8.0\n\nWhat it decides.\n"
+    REVIEWED = PLAIN + "\n## Security review\n\nOnly the owner's token reaches it.\n\n## Tested\n"
+
+    def test_each_kind_is_found_in_the_words_code_uses(self):
+        """Lines from real changes, one or more a kind. Tested: every line names its kind and no other."""
+        for kind, lines in {
+            "sign-in": ["'POST /auth/refresh': refresh,", "import { createSignIn } from './shared/signin/signin.mjs';",
+                        "if (!timingSafeEqual(a, b)) return null;", "client_id: grant.client_id, client_secret: grant.client_secret,"],
+            "payments": ["import Stripe from 'stripe';", "const session = await stripe.checkout.sessions.create({",
+                         "const event = constructEvent(body, sig);"],
+            "uploads": ['<input id="photo" type="file" accept="image/*">', "return getSignedUrl(s3, command);",
+                        "const { url } = await createPresignedPost(s3, {"],
+            "permissions": ["fn.addToRolePolicy(new iam.PolicyStatement({", "signingKey.grant(markSignFn, 'kms:Sign');",
+                            "table.grantReadWriteData(fn);", "{ actions: ['s3:PutObject'] },", "permissions:", "  allowOrigins: ['*'],"],
+        }.items():
+            for line in lines:
+                self.assertEqual(list(scope.touches("infra/lib/a.ts", [line])), [kind], line)
+
+    def test_words_that_change_nothing_are_let_be(self):
+        """The same words where they decide nothing. Tested: a test, a lock, a vendored file, data, an example, prose, a comment, a built line, this file, a log line ending in a colon, an OAuth scope's address, a query string, and a stack line naming Stripe."""
+        line = "fn.addToRolePolicy(new iam.PolicyStatement({"
+        for path in ("infra/test/a.test.mjs", "tools/test_a.py", "package-lock.json", "site/vendor/a.js", "site/help/index.html",
+                     "infra/architecture.hand.json", "pi/config.example.yaml",
+                     "README.md", "tools/scope.py", "design/v0/v0.1.0.md"):
+            self.assertEqual(scope.touches(path, [line]), {}, path)
+        for quiet in (line + "x" * scope.WRITTEN, "// " + line, "  * " + line, "# " + line, "console.warn('drift:', e);", "const a = 'https://www.googleapis.com/auth/gmail.insert';",
+                      "const mark = String(event?.queryStringParameters?.mark ?? '');", '<p class="slidestack">Static site, Lambda, Stripe, Pi5</p>'):
+            self.assertEqual(scope.touches("infra/lib/a.ts", [quiet]), {}, quiet)
+
+    def test_a_review_is_a_heading_with_words_under_it(self):
+        """Docs with and without one. Tested: words under the heading, a heading left empty before the next one and at the end, and a doc that only mentions a review."""
+        self.assertTrue(scope.reviewed(self.REVIEWED))
+        for doc in (self.PLAIN, self.PLAIN + "## Security review\n\n## Tested\n", self.PLAIN + "## Security review\n", self.PLAIN + "A security review was done.\n"):
+            self.assertFalse(scope.reviewed(doc), doc)
+
+    def test_a_commit_without_one_is_blocked(self):
+        """A permission changed beside a doc. Tested: blocked naming the file, the kind and the word, a removed line counting too, and passing once either of two docs records a review."""
+        for sign in "+-":
+            changed = {"infra/lib/a.ts": [(sign, 4, "table.grantReadData(fn);")], self.DOC: [("+", 1, "# v0.8.0")]}
+            found = scope.unreviewed(changed, {self.DOC: self.PLAIN})
+            self.assertEqual(len(found), 1)
+            self.assertIn("    infra/lib/a.ts  permissions (.grantReadData()", found[0])
+            self.assertEqual(scope.unreviewed(changed, {self.DOC: self.PLAIN, "design/v0/v0.7.9.md": self.REVIEWED}), [])
+
+    def test_a_shared_asset_is_reviewed_where_it_is_made(self):
+        """One change to a shared module's code and header, in a repo that copies it and in the one that makes it. Tested: the copy is let be, the maker's is found, and a file beside the copy still is."""
+        copy = {"infra/lambda/a.mjs": [("+", 1, "/* signin v2.0.0 — shared from stevenpenza.com. */"), ("+", 9, "if (!timingSafeEqual(a, b)) return null;")]}
+        self.assertEqual(scope.risks(copy, False), {})
+        self.assertEqual(scope.risks(copy, True), {"infra/lambda/a.mjs": {"sign-in": "timingSafeEqual"}})
+        self.assertEqual(scope.risks({**copy, "infra/b.ts": [("+", 2, "t.grantReadData(f);")], "site/app.js": [("+", 2, "render();")]}, False), {"infra/b.ts": {"permissions": ".grantReadData("}})
+
+    def test_other_commits_need_none(self):
+        """Commits the rule has nothing to say about. Tested: code touching none of the four, and a risky change with no doc, which the first rule already blocks."""
+        self.assertEqual(scope.unreviewed({"site/app.js": [("+", 1, "render(rows);")]}, {self.DOC: self.PLAIN}), [])
+        self.assertEqual(scope.unreviewed({"infra/lib/a.ts": [("+", 4, "table.grantReadData(fn);")]}, {}), [])
+
+
+class ChangedLines(unittest.TestCase):
+    def test_a_diff_is_read_line_by_line(self):
+        """A diff with every shape git writes. Tested: numbers on both sides, a new file, a deleted one under its old path, a path with a space, a rename with no change left out, and removed and added lines that look like file headers."""
+        diff = "\n".join([
+            "diff --git a/a.py b/a.py", "index 1..2 100644", "--- a/a.py", "+++ b/a.py", "@@ -3,2 +3 @@ def f():", "-one", "--- a/two", "+++ b/three",
+            "@@ -9,0 +9,2 @@", "+four", "+five",
+            "diff --git a/new.py b/new.py", "new file mode 100644", "--- /dev/null", "+++ b/new.py", "@@ -0,0 +1 @@", "+six",
+            "diff --git a/old.py b/old.py", "deleted file mode 100644", "--- a/old.py", "+++ /dev/null", "@@ -1 +0,0 @@", "-seven",
+            "diff --git a/a b.py b/a b.py", "--- a/a b.py\t", "+++ b/a b.py\t", "@@ -1 +1 @@", "+eight",
+            "diff --git a/x.py b/y.py", "similarity index 100%", "rename from x.py", "rename to y.py", ""])
+        self.assertEqual(scope.changed_lines(diff), {
+            "a.py": [("-", 3, "one"), ("-", 4, "-- a/two"), ("+", 3, "++ b/three"), ("+", 9, "four"), ("+", 10, "five")],
+            "new.py": [("+", 1, "six")], "old.py": [("-", 1, "seven")], "a b.py": [("+", 1, "eight")]})
 
 
 BRANCH = "quiet-lanterns"
@@ -307,6 +382,20 @@ class Landing(unittest.TestCase):
         self.git("rebase", "-q", "main", ok=False)
         self.commit({"app.py": "four\n"})
         self.assertIn(DRAFT, self.files())
+
+    def test_a_risky_change_needs_its_review(self):
+        """A permission added through the hook itself. Tested: refused on main beside a doc with no review and let through once it has one, let through on a branch with no doc staged, and refused as the branch's draft lands until that has one too."""
+        risky, review = "table.grantReadData(fn);\n", "\n## Security review\n\nOnly the function reads it.\n"
+        self.assertIn("infra/a.ts  permissions (.grantReadData()", self.commit({"infra/a.ts": risky, "design/v0/v0.2.0.md": "# v0.2.0\n"}, ok=False))
+        self.commit({"design/v0/v0.2.0.md": "# v0.2.0\n" + review})
+        self.git("switch", "-qc", BRANCH)
+        self.commit({"app.py": "two\n", DRAFT: "# A reader\n"})
+        self.commit({"infra/a.ts": risky * 2})
+        self.git("switch", "-q", "main")
+        self.git("merge", "-q", "--squash", BRANCH)
+        self.land("v0.3.0")
+        self.assertIn("infra/a.ts  permissions (.grantReadData()", self.git("commit", "-qm", "a change", ok=False))
+        self.commit({"design/v0/v0.3.0.md": "# v0.3.0\n" + review})
 
     def test_a_landing_refused_changes_nothing(self):
         """A number that can't be taken leaves the merge as it was. Tested: no draft, a number in use, one that isn't a version, and a citing file changed since it was staged."""

@@ -6,8 +6,8 @@ Run: python3 -m unittest tools/test_scope.py
 A version is scoped as markdown under `design/v<major>/`, committed with the
 code it scopes. That used to be a line in CLAUDE.md, which is to say a rule that
 held exactly as often as it was remembered; here it is three questions a hook
-can answer off the staged paths, one off each new doc's words, and one off the
-commit's branch:
+can answer off the staged paths, one off each new doc's words, one off the code
+a commit changes, and one off its branch:
 
   does a code change carry a scope doc     — the rule
   does a scope doc carry code              — never a scoping-only commit ahead
@@ -16,6 +16,8 @@ commit's branch:
                                              design doc
   does a NEW scope doc quote the owner     — it says what was decided and why,
                                              in its own words
+  does a change to sign-in, payments,      — its scope doc says what could be
+  uploads or permissions record a review     misused and what stops it
   does work on a branch take a number      — it is scoped by a draft, named and
                                              not numbered, until it lands
 
@@ -167,6 +169,101 @@ def owner_quotes(docs):
             "in its own words:\n" + "\n".join(hits)]
 
 
+# v0.9.49 — the changes whose scope doc records a security review, by the words code uses for each.
+SECURITY = {
+    "sign-in": re.compile(
+        r"""(?<!googleapis\.com)/auth/|webauthn|\bverifyToken\b|\bsignin(?:-core|-verify)?\.mjs|HttpLambdaAuthorizer|\bset-cookie\b
+            |navigator\.credentials|timingSafeEqual|compare_digest|createHmac|\bhmac\.new\(|\bclient_secret\b""", re.I | re.X),
+    "payments": re.compile(
+        r"""\bnew\ Stripe\(|["']stripe["']|\bstripe\.\w+\.|\bstripe\.com/|\bstripe[-_](?:secret|webhook|signature|key)
+            |checkout[./]sessions|payment_?intent|\bconstructEvent""", re.I | re.X),
+    "uploads": re.compile(
+        r"""getSignedUrl|presignedPost|\bpresign|\btype\s*=\s*\\?["']file\\?["']|multipart/form-data|\bnew\ FormData\b
+            |MultipartUpload|\brequest\.files\b""", re.I | re.X),
+    "permissions": re.compile(
+        r"""\bPolicyStatement\b|\bManagedPolicy\b|\.grant(?:[A-Z]\w*)?\(|\badd\w*Policy\(|\bAssumeRole|\brole-to-assume\b
+            |\bpublicReadAccess\b|\bblockPublicAccess\b|\ballow(?:ed)?Origins\b|Access-Control-Allow|^\s*permissions:
+            |["'][a-z][a-z0-9-]+:(?:[A-Z][A-Za-z]+\*?|\*)["']|\bsecrets\.[A-Z_]{3,}""", re.X),
+}
+# Tests, other people's code, locks, samples, data and prose use these words without changing what anyone can do, and
+# these two tools name them all.
+UNJUDGED_ENDINGS = (".json", ".md", ".txt", ".svg", ".csv", ".toml")
+UNJUDGED = re.compile(
+    r"""(?:^|/)(?:docs?|tests?|__tests__|fixtures|vendor|node_modules|help)/|(?:^|/)test_|[._-]test\.|\block\b|\.min\.
+        |\.(?:sample|example)\.|^tools/(?:scope|standards)\.py$""", re.X)
+# A line longer than this is built or data, not written.
+WRITTEN = 2000
+# A shared asset is reviewed where it is made, the one repo holding the manifest; anywhere else a copy carries this
+# line, which every new version changes.
+SHARED_COPY = "shared from stevenpenza.com"
+SHARED_MANIFEST = "site/shared/manifest.json"
+COMMENT = re.compile(r"\s*(?:#|//|/?\*|<!--)")
+# The heading, then something under it before the next one.
+REVIEW = re.compile(r"^#{2,6} Security review\b[^\n]*\n\s*(?!#)\S", re.M | re.I)
+
+
+def touches(path, lines):
+    """{kind: the words that named it} for each of sign-in, payments, uploads and permissions the changed lines of one file touch, comments left out. Tested: each kind in the words real changes used, the same words in a test, a lock, data, prose, a comment and a built line, and code naming none."""
+    if not is_code(path) or path.endswith(UNJUDGED_ENDINGS) or UNJUDGED.search(path):
+        return {}
+    found = {}
+    for line in lines:
+        if len(line) > WRITTEN or COMMENT.match(line):
+            continue
+        for kind, words in SECURITY.items():
+            if kind not in found and (m := words.search(line)):
+                found[kind] = m.group(0).strip()
+    return found
+
+
+def risks(changed, made_here):
+    """{path: {kind: word}} for each file of a commit, {path: [(sign, number, text)]}, that touches one of the four, a repo's copy of a shared asset left to the repo that makes it. Tested: a file that touches one beside one that doesn't, a copy's new version let be, and the same change where it is made."""
+    lines = {p: [text for _, _, text in found] for p, found in sorted(changed.items())}
+    return {p: found for p, own in lines.items()
+            if (made_here or not any(SHARED_COPY in line for line in own)) and (found := touches(p, own))}
+
+
+def reviewed(text):
+    """Whether a scope doc records a security review: a "Security review" heading with something under it. Tested: one with words, one left empty before the next heading and at the end, and a doc only naming a review."""
+    return bool(REVIEW.search(text))
+
+
+def unreviewed(changed, docs, made_here=False):
+    """The files of a commit that touch sign-in, payments, uploads or permissions when none of its scope docs, {path: text}, records a security review, as one problem. Tested: no review, one in either of two docs, a line only removed, a commit touching none, and one with no doc, which the first rule already names."""
+    hits = [(p, kind, word) for p, found in risks(changed, made_here).items() for kind, word in found.items()]
+    if not hits or not docs or any(reviewed(t) for t in docs.values()):
+        return []
+    return ["this commit changes sign-in, payments, uploads or permissions, so its "
+            'scope doc says what could be misused and what stops it, under "## Security review":\n'
+            + "\n".join(f"    {p}  {kind} ({word})" for p, kind, word in hits[:10])
+            + ("\n    …" if len(hits) > 10 else "")]
+
+
+def changed_lines(diff):
+    """{path: [(sign, line number, text)]} for each line a zero-context diff adds or removes, a deleted file under its old path. Tested: added and removed lines numbered, a new file, a deleted one, a path with a space, a rename with no change, and a removed line that starts with two dashes."""
+    found, path, header, at = {}, None, False, {}
+    for line in diff.split("\n"):
+        if line.startswith("diff --git "):
+            path, header = None, True
+        elif header and line.startswith(("--- a/", "+++ b/")):
+            path = line[6:].rstrip("\t")
+        elif line.startswith("@@"):
+            m = re.match(r"@@ -(\d+)\S* \+(\d+)", line)
+            header, at = False, {"-": int(m.group(1)), "+": int(m.group(2))}
+        elif not header and path and line[:1] in at:
+            found.setdefault(path, []).append((line[0], at[line[0]], line[1:]))
+            at[line[0]] += 1
+    return found
+
+
+def staged_diff(*paths):
+    """The index's zero-context diff, whole or of some paths. Tested in a scratch repo through the hook."""
+    return subprocess.run(
+        ["git", "-c", "core.quotepath=off", "diff", "--cached", "-U0", "--no-color", "--no-ext-diff", "--", *paths],
+        capture_output=True, check=True,
+    ).stdout.decode("utf-8", "replace")
+
+
 def staged_text(path):
     """What the index holds at path. Not tested: shells out to git, so the scope doc records a run in a scratch repo instead."""
     return subprocess.run(["git", "show", f":{path}"], capture_output=True, text=True, check=True).stdout
@@ -282,7 +379,9 @@ def main():
         tracked = set()
     found = (problems(paths, added=added, tracked=tracked, branch=branch,
                       merged=tracked_at(merging) if merging else frozenset())
-             + owner_quotes({p: staged_text(p) for p in added if is_doc(p)}))
+             + owner_quotes({p: staged_text(p) for p in added if is_doc(p)})
+             + unreviewed(changed_lines(staged_diff()), {p: staged_text(p) for p in paths if is_doc(p)},
+                          Path(SHARED_MANIFEST).is_file()))
     if not found:
         return 0
     print("\nBLOCKED: scope\n", file=sys.stderr)
