@@ -92,5 +92,7 @@ def test_marks_sit_on_the_field(tmp_path, model):
     east = next(c for c in range(col, 360) if row[c] >= 25)
     assert at(lat, west - 180 + 0.5, lines) > 0.9 and at(lat, east - 180 - 0.5, lines) > 0.9 and at(lat, lon, lines) == 0
     frame = renderer.frame(0).max(axis=2)
-    assert at(lat, lon, frame) > 200 and at(-48.5, -14, frame) > 100
+    (x0, y0), (x1, y1) = (map(int, latlon_to_px(a, b, 1024, 512)) for a, b in ((-46, -26), (-51, -2)))
+    label = frame[y0:y1, x0:x1]     # all of it, since where a letter falls depends on the computer's font
+    assert at(lat, lon, frame) > 200 and label.min() > 10 and label.max() > 100
     assert marks.credits() == ["Test coast"] and all(c.passed for c in collect_checks(ctx, layers, renderer.frame(0)))
