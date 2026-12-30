@@ -24,12 +24,12 @@ and the address names the version, so a link opens it again.
 | **Spin** | Turns the dataset about its poles, as a sphere set to rotate would |
 | **Labels** | Shows or hides the dataset's SOS labels on the sphere, as the iPad's Display Elements list does |
 | **Space** | Puts stars behind the sphere instead of the darkened room it stands in |
-| **TVs** | Shows or hides the two TVs beside the sphere, or above and below it on an upright screen |
+| **TV** | Shows or hides the TV beside the sphere, or above it on an upright screen |
 | Space bar | Play or pause |
 
-The TVs run the screens made to go beside a dataset, such as a planet's facts. A dataset's first two go up by
-themselves; pick another from the list under a TV, or select a TV to open its screen full size. A dataset with one
-screen shows it on both, and the TVs stay dark for a dataset with none.
+The TV shows the screens made to go beside a dataset, such as a planet's facts, 15 seconds each. Use the dots under it
+to pick one, or the button beside them to pause. Select the TV to open its screen full size. It stays dark for a
+dataset with no screens.
 
 ## Check your own dataset
 
