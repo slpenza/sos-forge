@@ -24,7 +24,7 @@ and the address names the version, so a link opens it again.
 | **Spin** | Turns the dataset about its poles, as a sphere set to rotate would |
 | **Labels** | Shows or hides the dataset's SOS labels on the sphere, as the iPad's Display Elements list does |
 | **Space** | Puts stars behind the sphere instead of the darkened room it stands in |
-| **TVs** | Shows or hides the two TVs beside the sphere |
+| **TVs** | Shows or hides the two TVs beside the sphere, or above and below it on an upright screen |
 | Space bar | Play or pause |
 
 The TVs run the screens made to go beside a dataset, such as a planet's facts. A dataset's first two go up by

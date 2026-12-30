@@ -1,0 +1,22 @@
+# Pluto: the dwarf planet, from New Horizons' flyby in July 2015. Nothing is drawn on it: the facts, and why it is no longer
+# counted as a planet, are on the TVs beside the sphere (design/v0/v0.9.53.md).
+
+[dataset]
+name = "Pluto"
+slug = "pluto"
+description = "Pluto and its bright, icy heart, photographed by New Horizons in 2015. The far side was seen from farther away, so it is blurred, and the unseen south is plain colour."
+output = "texture"
+width = 4096
+license = "NASA imagery, not copyrighted; credit the sources above. Colour evened, and unseen parts filled, by sos-forge."
+
+[playlist]
+category = "Astronomy"
+majorcategory = "Astronomy"
+subcategory = "Dwarf planets"
+
+[[layers]]
+type = "basemap"
+name = "pluto"
+
+[hud]
+enabled = false

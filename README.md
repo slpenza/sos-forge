@@ -51,6 +51,7 @@ release zips, the recipes' dates, the docs Help answers from, `ask.lock.json` an
 | `where_people_live` | Still image: how many people live where, 8.2 billion in 2025, on a log scale with a legend | GHS-POP R2023A, European Commission JRC (CC BY 4.0) |
 | `magnetic_field_strength` | Still image: how strong Earth's magnetic field is at the surface in 2027, with a legend, both magnetic poles and the weak patch over South America and the South Atlantic | World Magnetic Model 2025, NOAA and the British Geological Survey (public domain); Natural Earth |
 | `planet_mercury`, `planet_venus`, `planet_earth`, `planet_mars`, `planet_jupiter`, `planet_saturn`, `planet_uranus`, `planet_neptune` | Still images: one map of each planet, with nothing drawn on it | NASA, USGS and Hubble's OPAL program (CC BY 4.0) |
+| `pluto`, `ganymede` | Still images: one map each of the dwarf planet Pluto and Jupiter's moon Ganymede, with nothing drawn on it | NASA and USGS |
 | `my_activities` | Still image: your GPS tracks glowing on the globe, with a zoomed inset | Your own GPX/TCX/FIT files (e.g. a fitness app's bulk export) |
 | `my_360_video` | Your 360 camera's video as a movie, as long as the clip, with its title as SOS labels | Your own stitched 360 video |
 

@@ -1,0 +1,22 @@
+# Ganymede: Jupiter's biggest moon, from the Voyager and Galileo spacecraft. Nothing is drawn on it: the facts, and why it
+# isn't counted as a planet, are on the TVs beside the sphere (design/v0/v0.9.53.md).
+
+[dataset]
+name = "Ganymede"
+slug = "ganymede"
+description = "Jupiter's moon Ganymede, the biggest moon in the solar system, pieced together from pictures by the Voyager and Galileo spacecraft. The colour is approximate."
+output = "texture"
+width = 4096
+license = "Public domain (NASA and USGS); credit the sources above. Colour evened, and small gaps filled, by sos-forge."
+
+[playlist]
+category = "Astronomy"
+majorcategory = "Astronomy"
+subcategory = "Moons"
+
+[[layers]]
+type = "basemap"
+name = "ganymede"
+
+[hud]
+enabled = false

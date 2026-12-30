@@ -1,4 +1,4 @@
-"""Tests for the planets' maps and their eight recipes (design/v0/v0.9.46.md). Nothing here downloads a map: the real ones
+"""Tests for the maps of the planets, Pluto and Ganymede, and their ten recipes (design/v0/v0.9.46.md, design/v0/v0.9.53.md). Nothing here downloads a map: the real ones
 are checked by eye when a planet is built."""
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from sosforge.recipe import load_recipe
 
 ROOT = Path(__file__).resolve().parents[1]
 NAMES = ("mercury", "venus", "earth", "mars", "jupiter", "saturn", "uranus", "neptune")
+OTHERS = ("pluto", "ganymede")            # not planets, so their recipes aren't named as planets
 
 
 def write_fits(path, img, bitpix=-32):
@@ -24,10 +25,10 @@ def write_fits(path, img, bitpix=-32):
     return path
 
 
-@pytest.mark.parametrize("name", NAMES)
+@pytest.mark.parametrize("name", NAMES + OTHERS)
 def test_recipe_validates(name, tmp_path):
-    """Checks each planet's recipe loads with no warnings, is one still picture with nothing drawn on it, has a description short enough to show whole on the site's card, and carries the thanks Hubble's maps ask for when it uses them. Covers recipes/planet_*/recipe.toml; their downloads are exercised by real builds."""
-    r = load_recipe(ROOT / "recipes" / f"planet_{name}")
+    """Checks each planet's, Pluto's and Ganymede's recipe loads with no warnings, is one still picture with nothing drawn on it, has a description short enough to show whole on the site's card, and carries the thanks Hubble's maps ask for when it uses them. Covers their recipe.toml files; their downloads are exercised by real builds."""
+    r = load_recipe(ROOT / "recipes" / (name if name in OTHERS else f"planet_{name}"))
     layers = make_layers(make_context(r, BuildOptions(preview=True, build_dir=tmp_path / "b")))
     assert (r.dataset["name"], r.dataset["output"], r.hud["enabled"]) == (name.title(), "texture", False)
     assert len(layers) == 1 and not r.warnings and r.dataset["license"] and len(r.dataset["description"]) <= 180
@@ -36,9 +37,9 @@ def test_recipe_validates(name, tmp_path):
 
 def test_every_map_is_pinned_and_credited():
     """Checks every planet's map has a maker and a credit, every file has a fixed size and hash, and docs/data-sources.md carries each credit's source. Covers CREDITS, MAKERS, HUBBLE and the docs; whether a file is still at its address is exercised by real builds."""
-    assert set(planets.MAKERS) == set(planets.CREDITS) == set(NAMES) - {"earth"}
-    files = [planets.VENUS, planets.JUPITER, *(a for p in planets.HUBBLE.values() for a, _ in p["bands"])]
-    assert all(a.size and len(a.sha256) == 64 and a.url.startswith("https://") for a in files) and len({a.filename for a in files}) == 11
+    assert set(planets.MAKERS) == set(planets.CREDITS) == {*NAMES, *OTHERS} - {"earth"}
+    files = [planets.VENUS, planets.JUPITER, planets.PLUTO, planets.GANYMEDE, *(a for p in planets.HUBBLE.values() for a, _ in p["bands"])]
+    assert all(a.size and len(a.sha256) == 64 and a.url.startswith("https://") for a in files) and len({a.filename for a in files}) == 13
     docs = (ROOT / "docs" / "data-sources.md").read_text()
     for name, credit in planets.CREDITS.items():
         assert basemaps.basemap_credit(name) == credit and credit in docs, name
@@ -87,6 +88,40 @@ def test_gaps_fill_from_what_surrounds_them():
     assert np.allclose(out[share > 0], img[share > 0], atol=1e-5)
     assert 0.29 < out[40:60, 110:146].min() and out[40:60, 110:146].max() < 0.51
     assert np.allclose(planets.fill_gaps(img, np.ones_like(img)), img)
+
+
+def test_gaps_fill_across_the_maps_edge():
+    """Checks a gap where the map's two sides meet takes the colour on both, so no seam shows there, and what was seen is untouched. Covers fill_round; this test is not itself tested."""
+    rgb = np.full((64, 128, 3), (0.6, 0.4, 0.2), np.float32)
+    share = np.ones((64, 128), np.float32)
+    share[20:40, :10] = share[20:40, -10:] = 0.0
+    rgb[:, 40:80] = 0.05                                    # dark, but far from the gap
+    out = planets.fill_round(rgb, share)
+    assert np.allclose(out[share > 0], rgb[share > 0], atol=1e-5) and np.allclose(out[30, [0, -1]], (0.6, 0.4, 0.2), atol=0.02)
+
+
+def test_the_unseen_south_settles_to_one_colour(monkeypatch):
+    """Checks a map black in the south is told from what was seen, keeps what was seen, and is one plain colour of its edge at the pole. Covers seen_part and settle, with fill_round between them; how the real maps look is checked by eye."""
+    monkeypatch.setattr(planets, "WIDTH", 256)
+    img = np.full((512, 1024, 3), (200, 150, 100), np.uint8)
+    img[:, :512] = (100, 75, 50)
+    img[300:] = 0
+    rgb, share = planets.seen_part(img)
+    assert rgb.shape == (128, 256, 3) and share[:73].all() and not share[76:].any()
+    assert np.allclose(planets.linear_to_srgb(rgb[20, [20, 200]]) * 255, [(100, 75, 50), (200, 150, 100)], atol=0.6)
+    out = planets.settle(planets.fill_round(rgb, share), share)
+    assert np.array_equal(out[:73], rgb[:73]) and np.ptp(out[-10:], axis=(0, 1)).max() < 1e-5
+    assert rgb[20, 20, 0] < out[-1, 0, 0] < rgb[20, 200, 0]
+    assert np.array_equal(planets.settle(rgb, np.ones_like(share)), rgb)
+
+
+def test_tint_keeps_the_brightness():
+    """Checks a place takes its colour from how bright it is and stays that bright, between and past the table's steps too. Covers tint; this test is not itself tested."""
+    grey = np.float32([[[v] * 3 for v in (0.05, 0.2, 0.3, 0.9)]])
+    out = planets.tint(grey, ((0.1, 0.3), ((1.5, 0.9, 0.4), (1.1, 1.0, 0.9))))
+    assert np.allclose(planets.luminance(out), grey[..., 0], rtol=1e-3)
+    redness = out[0, :, 0] / out[0, :, 2]
+    assert redness[0] > redness[1] > redness[2] and np.isclose(redness[2], redness[3], rtol=1e-3)
 
 
 def test_corners_become_cells():

@@ -1,7 +1,6 @@
-"""Whole maps of the other planets, for the basemap layer to paint by name (design/v0/v0.9.46.md).
+"""Whole maps of the other planets, Pluto and Ganymede, for the basemap layer to paint by name (design/v0/v0.9.46.md, design/v0/v0.9.53.md).
 
-Mercury and Mars come as tiles from NASA's Solar System Treks. Venus, Jupiter, Saturn, Uranus and Neptune are files,
-downloaded once and checked against a fixed size and hash. Where a spacecraft or Hubble saw no part of a planet, that
+Mercury and Mars come as tiles from NASA's Solar System Treks. The others are files, downloaded once and checked against a fixed size and hash. Where a spacecraft or Hubble saw no part of a planet, that
 part is filled with the plain colour beside it, never with invented detail.
 """
 from __future__ import annotations
@@ -31,6 +30,8 @@ CREDITS = {
     "venus": "NASA/JPL and USGS Astrogeology, Magellan radar C3-MDIR global mosaic",
     "mars": "NASA/JPL, NASA Ames and USGS Astrogeology, Viking colour mosaic MDIM 2.1, via NASA's Solar System Treks",
     "jupiter": "NASA/JPL/Space Science Institute, Cassini's map of Jupiter (PIA07782)",
+    "pluto": "NASA/Johns Hopkins University Applied Physics Laboratory/Southwest Research Institute, New Horizons' map of Pluto (PIA11707)",
+    "ganymede": "NASA/JPL and USGS Astrogeology, Voyager and Galileo global colour mosaic of Ganymede",
 }
 HUBBLE_CREDIT = ("NASA, ESA, A. Simon (NASA Goddard) and the Outer Planet Atmospheres Legacy (OPAL) program, Hubble Space "
                  "Telescope, via STScI's MAST, doi:10.17909/T9G593 (CC BY 4.0)")
@@ -40,6 +41,21 @@ VENUS = Asset("venus", "https://planetarymaps.usgs.gov/mosaic/Venus_Magellan_C3-
               "833d5368564b626a787b6d0a2b2432a0afaa89f72d4b46e5221a19b3a01ec380")
 JUPITER = Asset("jupiter", "https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia07/pia07782/PIA07782.tif",
                 "PIA07782.tif", 19456427, "f92ffc7a2fa0235c47ec8f1f168dd36bffeb6acc318292b237878a00a48cf7d9")
+PLUTO = Asset("pluto", "https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia11/pia11707/PIA11707.tif",
+              "PIA11707.tif", 30681324, "cdee0025859fe36067da51f0e50137f3a39023d11c5b18d5c6f59fd8f53d2a60")
+GANYMEDE = Asset("ganymede", "https://planetarymaps.usgs.gov/mosaic/Ganymede_Voyager_GalileoSSI_Global_ClrMosaic_1435m.tif",
+                 "Ganymede_Voyager_GalileoSSI_Global_ClrMosaic_1435m.tif", 199204541,
+                 "da47087e75bc530456d8206d5100ad3c687706353700b0cb44a8400957005a33")
+# Both maps' own colours are strengthened or change from one photograph to the next. These are how bright a place is, and
+# the colour of places that rank as bright in NASA's true colour picture of each (PIA19857 and PIA00716). Ganymede's are
+# half as strong as its picture's, since the map is brighter and NASA calls the moon brownish gray.
+PLUTO_TINT = ((0.010, 0.035, 0.112, 0.215, 0.278, 0.319, 0.359),
+              ((2.01, 0.78, 0.23), (1.60, 0.88, 0.46), (1.49, 0.90, 0.54), (1.44, 0.91, 0.57), (1.41, 0.92, 0.59),
+               (1.39, 0.92, 0.60), (1.35, 0.93, 0.64)))
+GANYMEDE_TINT = ((0.072, 0.096, 0.130, 0.176, 0.231, 0.298, 0.400),
+                 ((1.44, 0.91, 0.64), (1.33, 0.93, 0.70), (1.23, 0.96, 0.75), (1.16, 0.97, 0.81), (1.12, 0.98, 0.84),
+                  (1.10, 0.98, 0.86), (1.08, 0.98, 0.91)))
+GANYMEDE_GAIN = 1.3               # shows its dark and light ground across a room
 # Radar has no colour: dark to bright echoes in the orange NASA gives Venus, after the light the Venera landers found.
 VENUS_ECHO = (0.0, 0.25, 0.5, 0.75, 1.0)
 VENUS_COLORS = ((0.05, 0.02, 0.01), (0.42, 0.17, 0.05), (0.78, 0.43, 0.14), (0.98, 0.76, 0.40), (1.0, 0.95, 0.80))
@@ -196,7 +212,56 @@ def hubble(name: str, refresh: bool = False) -> np.ndarray:
     return rgb * np.float32(0.88 / np.percentile(rgb, 99.5))
 
 
-MAKERS = {"mercury": mercury, "venus": venus, "mars": mars, "jupiter": jupiter,
+def seen_part(img: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Return an 8-bit colour map as linear light at WIDTH, and which of its places were wholly seen, black being unseen in the source. Tested by test_planets.py::test_the_unseen_south_settles_to_one_colour."""
+    size, light = (WIDTH, WIDTH // 2), srgb_to_linear(np.arange(256, dtype=np.float32) / 255.0).astype(np.float32)
+    seen = cv2.erode((img.max(axis=-1) > 0).astype(np.uint8), np.ones((9, 9), np.uint8)).astype(np.float32)
+    rgb = np.stack([cv2.resize(light[img[..., i]], size, interpolation=cv2.INTER_AREA) for i in range(3)], axis=-1)
+    return rgb, (cv2.resize(seen, size, interpolation=cv2.INTER_AREA) > 0.999).astype(np.float32)
+
+
+def fill_round(rgb: np.ndarray, share: np.ndarray) -> np.ndarray:
+    """Return a colour map with its gaps filled from around them, joining up where the map's two sides meet. Tested by test_planets.py::test_gaps_fill_across_the_maps_edge."""
+    pad = rgb.shape[1] // 4
+    wide, known = (cv2.copyMakeBorder(a, 0, 0, pad, pad, cv2.BORDER_WRAP) for a in (rgb * share[..., None], share))
+    return np.stack([fill_gaps(wide[..., i], known)[:, pad:-pad] for i in range(3)], axis=-1)
+
+
+def settle(rgb: np.ndarray, share: np.ndarray, fade_deg: float = 25.0) -> np.ndarray:
+    """Return a filled map whose unseen parts fade, with distance from what was seen, into the one plain colour of its edge. Tested by test_planets.py::test_the_unseen_south_settles_to_one_colour."""
+    away = cv2.distanceTransform((share == 0).astype(np.uint8), cv2.DIST_L2, 5) * 180.0 / rgb.shape[0]
+    if not away.any():
+        return rgb
+    plain = np.median(rgb[(away > 0) & (away < 4)], axis=0)
+    k = np.clip(away / fade_deg, 0.0, 1.0)
+    k = (k * k * (3 - 2 * k))[..., None].astype(np.float32)
+    return rgb * (1 - k) + plain * k
+
+
+def tint(rgb: np.ndarray, table: tuple) -> np.ndarray:
+    """Return a map recoloured by how bright each place is, from a table of brightnesses and their colours, keeping its brightness. Tested by test_planets.py::test_tint_keeps_the_brightness."""
+    bright = luminance(rgb)
+    colour = np.stack([np.interp(bright, table[0], c) for c in zip(*table[1])], axis=-1).astype(np.float32)
+    return colour * (bright / luminance(colour))[..., None]
+
+
+def pluto(refresh: bool = False) -> np.ndarray:
+    """Return New Horizons' map of Pluto in true colour, the south it couldn't see in plain colour. Its look is checked by eye; the filling is tested by test_planets.py::test_the_unseen_south_settles_to_one_colour."""
+    import tifffile
+    rgb, share = seen_part(tifffile.imread(str(ensure_asset(PLUTO, force=refresh))))
+    return settle(tint(fill_round(rgb, share), PLUTO_TINT), share)
+
+
+def ganymede(refresh: bool = False) -> np.ndarray:
+    """Return Voyager's and Galileo's map of Ganymede in one even colour, brightened, with its small gaps filled. Its look is checked by eye; the filling is tested by test_planets.py::test_gaps_fill_across_the_maps_edge."""
+    import tifffile
+    img = np.moveaxis(tifffile.imread(str(ensure_asset(GANYMEDE, force=refresh))), 0, -1)
+    img[:, 0] = 0                                           # the file's first column is damaged, so it counts as unseen
+    rgb, share = seen_part(img)
+    return tint(fill_round(rgb, share), GANYMEDE_TINT) * GANYMEDE_GAIN
+
+
+MAKERS = {"mercury": mercury, "venus": venus, "mars": mars, "jupiter": jupiter, "pluto": pluto, "ganymede": ganymede,
           **{p: (lambda refresh=False, p=p: hubble(p, refresh)) for p in HUBBLE}}
 
 
