@@ -79,7 +79,7 @@ You can build a dataset from your own files. Three kinds work without writing an
 4. **Credit your source.** Replace the `credits` line with where your data came from. Credits travel with the
    dataset, in its playlist description and README. See
    [Where the data comes from, and what you may do with it](data-sources.md).
-5. **Check it on a sphere.** Open the folder `sos build` made in [the simulator](simulator.md), and look at it
+5. **Check it on a sphere.** Open the folder `sos build` made in [the simulator](https://sos.stevenpenza.com/simulator.html), and look at it
    from where visitors stand before you copy it anywhere.
 6. **Build it full size and copy it to your sphere.**
 

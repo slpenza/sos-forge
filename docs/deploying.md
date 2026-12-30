@@ -9,7 +9,7 @@ the playlist editor.
 |---|---|
 | The video or image | The dataset itself, for example `where_the_world_plays_4k.mp4` |
 | `playlist.sos` | Tells SOS the name, description, credits, frame rate and tilt |
-| `labels.txt` | Animations only: one line of text per frame, which SOS can show as fixed labels. See [Preview a dataset in the simulator](simulator.md) |
+| `labels.txt` | Animations only: one line of text per frame, which SOS can show as fixed labels. [The simulator](https://sos.stevenpenza.com/simulator.html) shows them too |
 | `README.md` | Credits, licences, a checksum to confirm the copy, and the results of the build's checks |
 
 Animated datasets come as two folders, one per video format. See [Which video file to use](video-formats.md).

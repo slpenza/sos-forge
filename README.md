@@ -33,8 +33,9 @@ README has the exact commands and checksums).
 
 sos.stevenpenza.com shows the published datasets: a gallery, a simulator that plays each on a virtual sphere, and
 Help built from `docs/` by Ask & Answer. Its pages, their builder and the deployment live in a private repo, sos-site,
-which builds the site from a pinned sos-forge tag (design/v0/v0.9.0.md, v0.9.22.md). From here it takes the datasets'
-release zips, the recipes' dates, the docs Help answers from, `ask.lock.json` and the For visitors lines below.
+which builds the site from a pinned sos-forge tag (design/v0/v0.9.0.md, v0.9.22.md, v0.9.56.md). From here it takes the
+datasets' release zips, the recipes' dates, the docs Help shows and the For visitors lines below. A change to the site
+alone, Help's look and settings included, is made and noted there.
 
 ## Bundled recipes
 
@@ -149,8 +150,5 @@ pytest
 - **Help's docs reach Ask & Answer only through sos-site's release.** After the site deploys, it uploads the pinned
   tag's docs with the pinned `corpus.py` and its own upload key. A docs change is live on Help once a version holding it is released here and sos-site
   moves its pin to it.
-- **Moving to another Ask & Answer release** is deliberate, never part of a build: take `corpus.py` from the API's
-  `artifacts.base`, check it against the integrity `GET /ask` lists, run
-  `python3 corpus.py --project . --lock <ask_base>`, and commit the new `ask.lock.json` with the version that moves.
 
 MIT licence. Built for NOAA SOS sites, museums and science centres.
