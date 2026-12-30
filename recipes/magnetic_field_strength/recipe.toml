@@ -1,10 +1,10 @@
-# Magnetic Field Strength: how strong Earth's magnetic field is at the surface, computed from the World Magnetic Model
+# Magnet Earth: how strong Earth's magnetic field is at the surface, computed from the World Magnetic Model
 # 2025's published coefficients for the start of 2027. NOAA's catalog already has the field's lines, its compass
 # directions and its declination; this is the strength, which shows the weak patch over South America and the South
 # Atlantic. The model covers 2025 to 2030: change `year` to move the picture.
 
 [dataset]
-name = "Magnetic Field Strength"
+name = "Magnet Earth"
 slug = "magnetic_field_strength"
 description = "How strong Earth's magnetic field is at the surface: bright where it is strong, dark where it is weak. It is weakest over South America and the South Atlantic, where satellites passing overhead meet more radiation, and strongest toward the magnetic poles. Computed from the World Magnetic Model for the start of 2027."
 output = "texture"

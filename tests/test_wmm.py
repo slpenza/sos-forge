@@ -1,4 +1,4 @@
-"""Tests for the World Magnetic Model source and the Magnetic Field Strength recipe (design/v0/v0.9.45.md). The model's
+"""Tests for the World Magnetic Model source and the Magnet Earth recipe (design/v0/v0.9.45.md). The model's
 coefficients and its published test values, both public domain, are in tests/data/wmm2025 as NOAA ships them."""
 from __future__ import annotations
 

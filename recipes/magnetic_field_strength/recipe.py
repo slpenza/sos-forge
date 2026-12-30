@@ -1,4 +1,4 @@
-"""Marks for Magnetic Field Strength: thin coastlines, both magnetic poles, and the weak patch's edge and label, all
+"""Marks for Magnet Earth: thin coastlines, both magnetic poles, and the weak patch's edge and label, all
 found in the field the grid layer draws, so they move with its year."""
 from __future__ import annotations
 
