@@ -18,9 +18,11 @@ def git(cwd, *args, env=None):
     return subprocess.run(["git", *args], cwd=cwd, env=env, capture_output=True, text=True, check=True).stdout.strip()
 
 
-def repo(path, version="1.2.3", meta=None):
-    """Make a two-commit repo at path whose pyproject.toml says version and sosforge/meta.py says meta (else version), and return (HEAD, first commit). Fixture; not itself tested."""
+def repo(path, version="1.2.3", meta=None, released="no"):
+    """Make a two-commit repo at path whose pyproject.toml says version, sosforge/meta.py says meta (else version) and tools/by_hand.py answers released, and return (HEAD, first commit). Fixture; not itself tested."""
     (path / "sosforge").mkdir(parents=True)
+    (path / "tools").mkdir(exist_ok=True)
+    (path / "tools" / "by_hand.py").write_text(f'print("released={released}")\n')
     git(path, "init", "-q", env=TMP_GIT)
     (path / "pyproject.toml").write_text(f'[project]\nname = "t"\nversion = "{version}"\n')
     (path / "sosforge" / "meta.py").write_text(f'VERSION = "{meta or version}"\n')
@@ -58,6 +60,16 @@ def test_a_v_tag_is_held_to_head_and_the_version(tmp_path):
     head, _ = repo(tmp_path / "b", meta="1.2.2")
     done = push(tmp_path / "b", ("refs/tags/v1.2.3", head))
     assert done.returncode == 1 and "sosforge/meta.py" in done.stderr
+
+
+def test_a_v_tag_released_by_hand_passes(tmp_path):
+    """Checks a v* tag that tools/by_hand.py says is released passes with nothing printed, though the repo's version isn't its own, and one it can't answer for is blocked. Covers the hook's use of by_hand.py through stand-ins; its own reading of GitHub is stevenpenza.com's tests'."""
+    head, _ = repo(tmp_path, released="this")
+    done = push(tmp_path, ("refs/tags/v9.9.9", head))
+    assert (done.returncode, done.stderr) == (0, "")
+    (tmp_path / "tools" / "by_hand.py").write_text("raise SystemExit(1)\n")
+    done = push(tmp_path, ("refs/tags/v9.9.9", head))
+    assert done.returncode == 1 and "may already be released" in done.stderr
 
 
 def test_a_v_tag_with_nothing_to_ship_is_refused_before_the_suite(tmp_path):

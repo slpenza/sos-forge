@@ -24,6 +24,10 @@ while read -r _ local_sha remote_ref _ <&3; do
   [ "$local_sha" = "$zero" ] && continue
   tag=${remote_ref#refs/tags/}
 
+  # A version released from this Mac was tested then, and its tag releases nothing now (design/v0/v0.9.57.md).
+  released=$(cd "$root" && "$py" tools/by_hand.py check "$tag") || fail "$tag may already be released; it stays local"
+  [ "$released" = "released=this" ] && continue
+
   # The suite runs on the working tree, so it has to be the tagged commit.
   [ "$(git rev-parse "$local_sha^{commit}")" = "$(git rev-parse HEAD)" ] \
     || fail "$tag is not HEAD: check out the commit it names and push from there, so the suite is its own"

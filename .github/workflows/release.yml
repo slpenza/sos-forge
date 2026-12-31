@@ -44,9 +44,15 @@ jobs:
       - name: The tag is a scoped version
         run: python3 tools/scope.py --release "$GITHUB_REF_NAME"
 
+      # A version already released from the owner's Mac, or older than one that was, is left as it is (design/v0/v0.9.57.md).
+      - name: The tag wasn't released by hand
+        id: byhand
+        run: python3 tools/by_hand.py check "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+
       # A tag that changes nothing the release ships ends here, a minute instead of a build's. The push hook refuses
       # such a tag, so this catches only one pushed with --no-verify (design/v0/v0.9.41.md).
       - name: The tag changes what the release ships
+        if: steps.byhand.outputs.released == 'no'
         id: ships
         run: python3 tools/ships.py "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
 

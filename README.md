@@ -138,8 +138,10 @@ pytest
   git tag -a v0.1.0 -m "v0.1.0: <one sentence>"
   git push origin v0.1.0
   ```
-  `release.yml` then runs `tools/release.sh` in the `production` environment, the same script you can run by
-  hand. It refuses an unscoped or mismatched tag, then tests, builds and creates the GitHub Release.
+  `release.yml` then runs `tools/release.sh` in the `production` environment. It refuses an unscoped or mismatched
+  tag, then tests, builds and creates the GitHub Release.
+- **While GitHub Actions can't**, push the tag and run `python3 tools/by_hand.py release vX.Y.Z`, which runs the same
+  script on this computer. `rehearse` in place of `release` builds everything and publishes nothing.
 - **Rendered datasets go on a data release first**, on this repo, so sos-site's deploy can download them:
   `sos bundle <slug>`, then `gh release create data-YYYY-MM <zips>`, then list them in sos-site's `site.toml`. A
   `data-*` tag deploys nothing. Extra lengths are built with `sos build <slug> --seconds N`, bundled by the same

@@ -1,6 +1,7 @@
 """Tests for the GitHub workflows: nothing private reaches a public log, through a plain variable or a deploy (design/v0/v0.7.4.md, v0.8.1.md, v0.8.2.md, v0.9.0.md)."""
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -71,8 +72,9 @@ def locked() -> dict[str, tuple[str, int]]:
 
 
 def test_release_installs_only_from_the_lock():
-    """Checks every pip install the release runs is one of the two locked commands, every locked package has a hash, and release.sh builds without isolation. Covers release.yml, tools/release.sh and requirements-release.txt as written; that pip refuses an unhashed package is pip's, and the release run's install shows it."""
-    for line in (WORKFLOWS / "release.yml").read_text().splitlines():
+    """Checks every pip install the release runs, on GitHub or by hand, is one of the two locked commands, every locked package has a hash, and release.sh builds without isolation. Covers release.yml, tools/release.json, tools/release.sh and requirements-release.txt as written; that pip refuses an unhashed package is pip's, and the release run's install shows it."""
+    by_hand = json.loads((ROOT / "tools" / "release.json").read_text())["install"]
+    for line in [*(WORKFLOWS / "release.yml").read_text().splitlines(), *by_hand]:
         if line.lstrip().startswith("#"):
             continue
         for command in re.findall(r"python3? -m pip install[^&\n]*", line):

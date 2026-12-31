@@ -1,0 +1,9 @@
+{
+  "release": "./tools/release.sh",
+  "on_github": "its downloads are on the GitHub Release",
+  "install": [
+    "python3.13 -m venv .venv",
+    ".venv/bin/python -m pip install --require-hashes -r requirements-release.txt",
+    ".venv/bin/python -m pip install --no-deps --no-build-isolation -e ."
+  ]
+}
