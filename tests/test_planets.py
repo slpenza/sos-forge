@@ -8,6 +8,7 @@ import cv2
 import numpy as np
 import pytest
 
+from conftest import fits_file
 from sosforge import basemaps, planets
 from sosforge.build import BuildOptions, make_context, make_layers
 from sosforge.recipe import load_recipe
@@ -54,6 +55,16 @@ def test_read_fits(tmp_path):
     (tmp_path / "c.fits").write_text("<html>")
     with pytest.raises(RuntimeError, match="not a FITS"):
         planets.read_fits(tmp_path / "c.fits")
+
+
+def test_fits_parts(tmp_path):
+    """Checks every part of a FITS file is read in order, with an image's rows first, a table's columns by name and an empty part as nothing. Covers fits_parts; its refusal of another file is tested by test_read_fits."""
+    cube = np.arange(24, dtype=np.uint8).reshape(2, 3, 4)
+    table = np.array([(b"2023-12-25", 140.5, 7), (b"2023-12-26", 141.5, 8)], [("when", "S10"), ("cml", "f8"), ("n", "i4")])
+    parts = list(planets.fits_parts(fits_file(tmp_path / "a.fits", cube, None, cube[0].astype(np.float64), table)))
+    assert np.array_equal(parts[0][1], cube) and parts[1][1].size == 0 and np.array_equal(parts[2][1], cube[0])
+    assert len(parts) == 4 and parts[3][0]["XTENSION"] == "BINTABLE" and parts[3][1]["when"][1] == b"2023-12-26"
+    assert parts[3][1]["cml"].tolist() == [140.5, 141.5] and parts[3][1]["n"].tolist() == [7, 8]
 
 
 def test_unseen_parts_become_plain_colour():

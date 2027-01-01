@@ -53,6 +53,7 @@ alone, Help's look and settings included, is made and noted there.
 | `magnetic_field_strength` | Still image: how strong Earth's magnetic field is at the surface in 2027, with a legend, both magnetic poles and the weak patch over South America and the South Atlantic | World Magnetic Model 2025, NOAA and the British Geological Survey (public domain); Natural Earth |
 | `planet_mercury`, `planet_venus`, `planet_earth`, `planet_mars`, `planet_jupiter`, `planet_saturn`, `planet_uranus`, `planet_neptune` | Still images: one map of each planet, with nothing drawn on it | NASA, USGS and Hubble's OPAL program (CC BY 4.0) |
 | `pluto`, `ganymede` | Still images: one map each of the dwarf planet Pluto and Jupiter's moon Ganymede, with nothing drawn on it | NASA and USGS |
+| `jupiter_auroras` | Still image: Jupiter's auroras over its dimmed clouds, ultraviolet at both poles in violet and infrared at the north in gold, with nothing written on it | NASA's Juno, Webb (J. Nichols et al., CC BY 4.0) and Cassini |
 | `my_activities` | Still image: your GPS tracks glowing on the globe, with a zoomed inset | Your own GPX/TCX/FIT files (e.g. a fitness app's bulk export) |
 | `my_360_video` | Your 360 camera's video as a movie, as long as the clip, with its title as SOS labels | Your own stitched 360 video |
 

@@ -1,0 +1,76 @@
+# Jupiter's Auroras: the northern and southern lights over Jupiter's dimmed clouds, in two kinds of light no eye can see. Juno's
+# average ultraviolet rings are violet at both poles, and the Webb telescope's infrared picture of the northern one is gold.
+# Nothing else is drawn on it, like the other planet maps (design/v0/v0.9.58.md).
+
+[dataset]
+name = "Jupiter's Auroras"
+slug = "jupiter_auroras"
+description = "Jupiter's northern and southern lights. Violet stands for ultraviolet, from 69 Juno flybys, and gold for infrared, seen by the Webb telescope in 2023."
+output = "texture"
+width = 4096
+license = "NASA imagery and data are free to use; credit the sources above. Webb's infrared data is by J. Nichols et al., CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); sos-forge averaged four of its nine sets, corrected them for the viewing angle, softened their edges and coloured them gold."
+
+[playlist]
+category = "Astronomy"
+majorcategory = "Astronomy"
+subcategory = "Planets"
+# Upright, both auroras are at the very top and bottom, where an audience can't see them. At 60 degrees the whole northern one
+# faces one side of the room and the whole southern one the other. Only tiltx is set, so that the sphere and sos-site's
+# simulator, which name their axes differently, lean the globe alike (design/v0/v0.9.58.md).
+tiltx = 60
+
+[assets.juno_north]
+url = "https://pds-atmospheres.nmsu.edu/PDS/data/jnouvs_5001/DATA/AAM/UVS_AAM_2025192_P74N_V01.FIT"
+size = 7081920
+sha256 = "21daf3a6f07df2b1e557fdd8d690d585ad06a5f97338418c05c07a7ed75f96d8"
+
+[assets.juno_south]
+url = "https://pds-atmospheres.nmsu.edu/PDS/data/jnouvs_5001/DATA/AAM/UVS_AAM_2025192_P74S_V01.FIT"
+size = 7081920
+sha256 = "35bd050b0964d64da7a2ea9a6143667fa5ae7bbbcf5f9193487647fd37750dc8"
+
+# Four of Webb's nine sets of pictures from 25 December 2023, named by the time each began (UTC). Jupiter turns between them,
+# so together they show all of the aurora that faced Webb.
+[assets.webb_0838]
+url = "https://ndownloader.figshare.com/files/48932845"
+filename = "jup_23-359-08-38-52_0557_v001_nircam_f335m_flatproj.fits"
+size = 143573760
+sha256 = "c9a8781c424c7b958a4e23cfcd2b11412da814c0939447b67fb72170189fbc58"
+
+[assets.webb_0903]
+url = "https://ndownloader.figshare.com/files/48932836"
+filename = "jup_23-359-09-03-37_0557_v001_nircam_f335m_flatproj.fits"
+size = 143573760
+sha256 = "e0711c018130df1a9f454fd5c3be3e6642c84de1ccefe95effe5ab94efb14602"
+
+[assets.webb_0928]
+url = "https://ndownloader.figshare.com/files/48932833"
+filename = "jup_23-359-09-28-28_0557_v001_nircam_f335m_flatproj.fits"
+size = 143573760
+sha256 = "270e9576bcc7569e279bc3f9c63a835f5c61346e374b2c5d1695c83f802c40c8"
+
+[assets.webb_0953]
+url = "https://ndownloader.figshare.com/files/48932827"
+filename = "jup_23-359-09-53-11_0239_v001_nircam_f335m_flatproj.fits"
+size = 61770240
+sha256 = "7ef7aee5c9bf7c2309eff08808e102ae61777e3f382ac28cb53a782082c5460c"
+
+[assets.webb_grid]               # which latitude and longitude each of Webb's values belongs to
+url = "https://ndownloader.figshare.com/files/49048381"
+filename = "expaurarr_north_iinx_jinx.npz"
+size = 1414112
+sha256 = "5238c3436ce8cbf44bd5b6f92cca11f39d9edc21a82cc85a0bacea90151a7410"
+
+[[layers]]
+type = "basemap"
+name = "jupiter"
+brightness = 0.33                # dimmed, so the auroras stand out
+
+[[layers]]
+type = "auroras"                 # recipe.py
+juno = ["juno_north", "juno_south"]
+webb = ["webb_0838", "webb_0903", "webb_0928", "webb_0953"]
+webb_grid = "webb_grid"
+
+[hud]
+enabled = false

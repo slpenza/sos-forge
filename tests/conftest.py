@@ -31,6 +31,29 @@ def write_recipe(root: Path, toml: str, files: dict | None = None) -> Path:
     return root
 
 
+def fits_file(path: Path, *parts) -> Path:
+    """Write a FITS file with a part for each array given, a table for one of records, or an empty part for None. Helper, tested only through test_planets.py::test_fits_parts; it holds one value a column and no scaling."""
+    forms, out = {"f8": "D", "f4": "E", "i8": "K", "i4": "J"}, b""
+    for n, part in enumerate(parts):
+        part = np.zeros(0, np.uint8) if part is None else part
+        table, kind = part.dtype.names, part.dtype.str[1:]
+        bits = 8 if table else part.dtype.itemsize * (-8 if kind[0] == "f" else 8)
+        shape = (len(part), part.dtype.itemsize) if table else part.shape if part.size else ()
+        cards = [("XTENSION", "'BINTABLE'" if table else "'IMAGE   '") if n else ("SIMPLE", "T"), ("BITPIX", bits), ("NAXIS", len(shape))]
+        cards += [(f"NAXIS{i}", s) for i, s in enumerate(shape[::-1], 1)]
+        if table:
+            columns = [(name, part.dtype[name].str[1:]) for name in table]
+            cards += [("PCOUNT", 0), ("GCOUNT", 1), ("TFIELDS", len(table))]
+            cards += [card for i, (name, k) in enumerate(columns, 1)
+                      for card in ((f"TTYPE{i}", f"'{name}'"), (f"TFORM{i}", f"'{k[1:] + 'A' if k[0] == 'S' else forms[k]}'"))]
+        head = "".join(f"{k:<8}= {v}".ljust(80) for k, v in cards) + "END"
+        body = part.astype(part.dtype.newbyteorder(">")).tobytes()
+        out += head.ljust(-(-len(head) // 2880) * 2880).encode() + body.ljust(-(-len(body) // 2880) * 2880, b"\0")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(out)
+    return path
+
+
 def earth_png(path: Path, width: int = 512) -> Path:
     """Write a seamless (periodic in longitude) synthetic 2:1 basemap PNG. Helper; not itself tested."""
     h = width // 2

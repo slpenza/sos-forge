@@ -6,6 +6,8 @@ part is filled with the plain colour beside it, never with invented detail.
 from __future__ import annotations
 
 import logging
+import math
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -87,22 +89,42 @@ HUBBLE = {
         (_hubble("neptune", "2025b", "f467m", 1045440, "07bae2ebf6f6121911a9051c6fba024588c6dea990f14bdf702d38f4f2b035ba"), 0.00496))},
 }
 FADE_DEG = 10.0                   # how gently a map gives way to plain colour at the edge of what was seen
+FITS_PIXELS = {"8": "u1", "16": ">i2", "32": ">i4", "-32": ">f4", "-64": ">f8"}
+FITS_COLUMNS = {"L": "S1", "B": "u1", "I": ">i2", "J": ">i4", "K": ">i8", "E": ">f4", "D": ">f8"}
+
+
+def fits_parts(path: Path) -> Iterator[tuple[dict, np.ndarray]]:
+    """Yield each part of a FITS file as its header and its values as stored: an image with its rows first, or a table as records whose columns have names. Tested by test_planets.py::test_fits_parts."""
+    raw, at = Path(path).read_bytes(), 0
+    while at < len(raw) or not at:
+        head = {}
+        while "END" not in head:
+            block = raw[at:at + 2880].decode("ascii", "replace")
+            if len(block) < 2880:
+                raise RuntimeError(f"{Path(path).name} is not a FITS file")
+            for card in (block[i:i + 80] for i in range(0, 2880, 80)):
+                head[card[:8].strip()] = card[10:].split("/")[0].strip().strip("'").strip()
+            at += 2880
+        shape = [int(head[f"NAXIS{i}"]) for i in range(int(head["NAXIS"]), 0, -1)]
+        if head.get("XTENSION") == "BINTABLE":
+            columns = []
+            for name, form in ((head[f"TTYPE{i}"], head[f"TFORM{i}"]) for i in range(1, int(head["TFIELDS"]) + 1)):
+                many, code = int(form[:-1] or 1), form[-1]
+                columns.append((name, f"S{many}") if code == "A" else (name, FITS_COLUMNS[code], (many,) if many != 1 else ()))
+            kind, shape = np.dtype(columns), shape[:1]
+        else:
+            kind = np.dtype(FITS_PIXELS[head["BITPIX"]])
+        count = math.prod(shape) if shape else 0
+        yield head, np.frombuffer(raw, kind, count, at).reshape(shape or (0,))
+        at += -(-(count * kind.itemsize + int(head.get("PCOUNT", 0))) // 2880) * 2880
 
 
 def read_fits(path: Path) -> np.ndarray:
     """Read the first image of a FITS file of 32-bit floats as (rows, columns), refusing any other kind. Tested by test_planets.py::test_read_fits."""
-    raw, head, at = Path(path).read_bytes(), {}, 0
-    while "END" not in head:
-        block = raw[at:at + 2880].decode("ascii", "replace")
-        if len(block) < 2880:
-            raise RuntimeError(f"{Path(path).name} is not a FITS file")
-        for card in (block[i:i + 80] for i in range(0, 2880, 80)):
-            head[card[:8].strip()] = card[10:].split("/")[0].strip()
-        at += 2880
+    head, img = next(fits_parts(path))
     if (head.get("BITPIX"), head.get("NAXIS")) != ("-32", "2"):
         raise RuntimeError(f"{Path(path).name} is not a flat FITS image of 32-bit floats")
-    w, h = int(head["NAXIS1"]), int(head["NAXIS2"])
-    return np.frombuffer(raw, ">f4", w * h, at).reshape(h, w).astype(np.float32)
+    return img.astype(np.float32)
 
 
 def fill_unseen(rgb: np.ndarray, seen: tuple[float, float], hidden: tuple[float, float] | None) -> np.ndarray:
